@@ -68,9 +68,9 @@ inventory, source report, and test-contract result for Step 01.
 
 ## Evidence
 
-Expected evidence is rooted under `project-state/artifacts/step-01/` and
-includes the source manifest, checksums, extraction report, package metadata,
-and bounded logs.
+Expected evidence is recorded in the campaign run root or roots linked from
+`project-state/execution-status.md` and includes the source manifest,
+checksums, extraction report, package metadata, and bounded logs.
 
 ## Execution Record
 

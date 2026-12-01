@@ -39,7 +39,7 @@ verified amd64 and arm64 binary packages produced from it.
   `out/delivery/CHECKSUMS.sha256` referencing the accepted source and binary
   artifacts.
 - Update the implementation plan, step statuses, and execution ledger with the
-  final accepted baseline and evidence paths.
+  final accepted baseline and campaign run-root references.
 
 ## Runnable Checkpoints
 
@@ -76,9 +76,10 @@ Final delivery consists of:
 
 ## Evidence
 
-Expected evidence is rooted under `project-state/artifacts/step-04/` and
-includes artifact reconciliation, final manifest validation, plan/ledger
-status, and checksum verification logs.
+Expected evidence is recorded in the campaign run root or roots linked from
+`project-state/execution-status.md` and includes artifact reconciliation,
+final manifest validation, plan/ledger status, and checksum verification
+logs.
 
 ## Execution Record
 

@@ -81,10 +81,10 @@ Step 03 receives:
 
 ## Evidence
 
-Expected evidence is rooted under `project-state/artifacts/step-02/` and
-includes the build report, package checksums, content and Lintian reports,
-service/socket output, traces and manifests, loss statistics, lifecycle
-results, and bounded logs.
+Expected evidence is recorded in the campaign run root or roots linked from
+`project-state/execution-status.md` and includes the build report, package
+checksums, content and Lintian reports, service/socket output, traces and
+manifests, loss statistics, lifecycle results, and bounded logs.
 
 ## Execution Record
 

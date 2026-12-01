@@ -84,10 +84,10 @@ Step 04 receives:
 
 ## Evidence
 
-Expected evidence is rooted under `project-state/artifacts/step-03/` and
-includes cross-build preflight, package reports, transfer checksums, target
-preflight, service/socket output, traces and manifests, loss statistics,
-purge results, and bounded logs.
+Expected evidence is recorded in the campaign run root or roots linked from
+`project-state/execution-status.md` and includes cross-build preflight,
+package reports, transfer checksums, target preflight, service/socket output,
+traces and manifests, loss statistics, purge results, and bounded logs.
 
 ## Execution Record
 

@@ -55,9 +55,10 @@ relationship.
 - Update `project-state/execution-status.md` when the active step, accepted
   baseline, latest verification, blockers, or next authorized action changes.
   Step 00 establishes the ledger.
-- Keep detailed output in bounded artifacts and logs under
-  `project-state/artifacts/step-<N>/`. Keep only durable conclusions and
-  artifact references in the ledger.
+- Keep detailed output in sequence-stamped campaign run roots under
+  `project-state/artifacts/`, as defined in Section 7. Link each run root
+  from the ledger, which records only durable conclusions and run-root
+  references.
 - Ubuntu 24.04, PPA publication, upgrade/rollback qualification, and upstream
   Perfetto qualification remain outside this plan.
 
@@ -75,7 +76,7 @@ relationship.
 
 | Step | Hard entry gate | Runnable handoff |
 |---|---|---|
-| 00 | PRD and packaging design accepted; builder and arm64 target identifiable | Baseline manifest, host preflight, pinned analysis tooling, test contract, evidence layout, and execution ledger |
+| 00 | PRD and packaging design accepted; builder and arm64 target identifiable | Baseline manifest, host preflight, pinned analysis tooling, test contract, run-root layout, and execution ledger |
 | 01 | Step 00 complete | `out/debian-source/` canonical `.dsc`, `.orig.tar.gz`, `.debian.tar.xz`, checksum inventory, and source report |
 | 02 | Step 01 complete | amd64 `.deb` files, static package reports, installed-package smokes, traces, loss results, and purge evidence |
 | 03 | Step 02 complete | arm64 `.deb` files and the same package, service, trace, SDK, and purge evidence from the arm64 target |
@@ -102,9 +103,31 @@ duplicate the test registry.
 
 ## 7. Evidence Rules
 
-Each checkpoint identifies:
+Evidence is organized by verification campaign, not implementation step. Each
+campaign uses one run root:
 
-- the exact command and source revision;
+`project-state/artifacts/NNNN-<campaign>-<YYYYMMDDTHHMMSSZ>/`
+
+`NNNN` is a zero-padded, globally increasing sequence within this repository,
+starting at `0001`. `<campaign>` is a concise lowercase hyphenated campaign
+name, and `<stamp>` is the UTC campaign start time. A rerun receives a new
+sequence and timestamp and must not reuse or append to an earlier campaign's
+run root.
+
+Step 00 adds `project-state/tools/new-run-root.sh --campaign <slug>` with a
+`--dry-run` preview. The allocator selects the largest existing sequence plus
+one, generates the UTC timestamp, and refuses to overwrite an existing root.
+
+Run logs and acceptance artifacts are colocated in the run root. Working
+output under `out/` remains disposable and is not evidence. Link each run root
+from `project-state/execution-status.md`; the ledger records the active step,
+accepted baseline, latest verification, blockers, and next authorized action
+without reproducing detailed logs.
+
+Each evidence checkpoint identifies:
+
+- the run-root sequence and timestamp and the exact command and source
+  revision;
 - builder OS, kernel, architecture, compiler, and relevant dependency
   versions;
 - source-package and binary-package filenames and SHA-256 checksums;
@@ -112,10 +135,10 @@ Each checkpoint identifies:
 - resolved smoke config and analysis-query identity;
 - package, service, socket, install, and purge results;
 - trace loss statistics and any qualified omissions;
-- bounded log paths and stable artifact pointers.
+- run-root-relative bounded log paths and stable artifact pointers.
 
-Detailed output belongs in bounded logs. Checkpoint documents record only
-results and artifact links.
+Detailed output belongs in bounded logs inside the campaign run root. Step
+documents record only results and run-root references.
 
 ## 8. Completion
 

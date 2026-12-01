@@ -30,11 +30,14 @@ No Debian source or binary package is accepted in this step.
 - Review the historical project at `5093f970` only to identify concrete prior
   constraints, failure modes, and useful implementation questions. Record any
   adopted approach as a new decision under this project's authority.
-- Define the new source-first repository and output layout:
+- Implement the new source-first repository and output layout:
   - source artifacts under `out/debian-source/`;
   - architecture artifacts under `out/<target>/debian/dist/`;
-  - bounded checkpoint evidence under
-    `project-state/artifacts/step-<N>/`.
+  - bounded checkpoint evidence in the sequence-stamped campaign run roots
+    defined by the
+    [implementation plan's Evidence Rules](../implementation-plan.md#7-evidence-rules).
+- Add `project-state/tools/new-run-root.sh` with the `--campaign <slug>` and
+  `--dry-run` behavior defined by the Evidence Rules.
 - Define the package command interface:
 
   ```bash
@@ -58,9 +61,10 @@ No Debian source or binary package is accepted in this step.
 - Create `docs/test-contract.md` with stable identifiers and prerequisites for
   source, package, installed integration, system-trace, SDK, and purge checks.
 - Create `project-state/execution-status.md` with active step, accepted
-  baseline, blockers, latest verification, and next authorized action.
-- Update `AGENTS.md` with the execution-ledger and bounded-evidence rules
-  introduced by this step.
+  baseline, blockers, latest verification, next authorized action, and links
+  to campaign run roots.
+- Update `AGENTS.md` with the execution-ledger and campaign-run-root evidence
+  rules introduced by this step.
 - Produce a baseline manifest containing hosts, target, tools, test-contract
   revision, evidence locations, and ownership of Steps 01-04.
 
@@ -84,6 +88,8 @@ No Debian source or binary package is accepted in this step.
 - The test contract defines every check family needed by Steps 01-04.
 - The ledger names Step 00 as active, or another explicitly authorized
   continuation, and contains no competing current state.
+- The evidence contract uses campaign run roots rather than step-named
+  directories, and every recorded evidence set is reachable from the ledger.
 - No old artifact is treated as an input or accepted baseline.
 
 ## Artifact Handoff
@@ -100,9 +106,10 @@ The handoff contains:
 
 ## Evidence
 
-Expected evidence is rooted under `project-state/artifacts/step-00/` and
-includes the baseline manifest, preflight report, analysis-tool provenance,
-bounded logs, and checksum inventory.
+Expected evidence is recorded in the campaign run root or roots linked from
+`project-state/execution-status.md` and includes the baseline manifest,
+preflight report, analysis-tool provenance, bounded logs, and checksum
+inventory.
 
 ## Execution Record
 
