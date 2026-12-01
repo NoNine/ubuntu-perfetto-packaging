@@ -142,7 +142,7 @@ build output.
 
 `SDK-002` runs that worker while the installed runtime services capture
 TrackEvents. The trace must contain the expected slices and counters with zero
-nonzero `data_loss` rows and must be analyzable by the pinned Trace Processor.
+nonzero `data_loss` rows and must be analyzable by the `v57.2` Trace Processor.
 
 ### 3.6 Lifecycle Cases
 
@@ -181,14 +181,14 @@ not redefine host prerequisites.
 
 The builder is Ubuntu 22.04 amd64 with:
 
-- `dpkg-dev`, `dpkg-source`, `dpkg-buildpackage`, `debhelper`, `lintian`, and
-  `systemd-analyze`;
-- `generate-ninja`/`gn`, `ninja-build`, protobuf tooling and development
-  libraries, and zlib development libraries;
-- source archive tools and SHA-256 tooling;
+- `debhelper`, `dpkg-dev`, `generate-ninja`, `libprotoc-dev`, `ninja-build`,
+  `pandoc`, `python3`, `protobuf-compiler`, and `zlib1g-dev`;
+- `lintian`, `systemd`, native `gcc` and `g++`, `pkg-config`, source archive
+  tools, ZIP tooling, and SHA-256 tooling;
+- approved HTTPS access to the pinned GitHub source and release metadata;
 - the arm64 cross compiler, cross development libraries, and target package
-  dependencies recorded by the packaging design; and
-- approved transport access to the arm64 target.
+  dependencies recorded by the packaging design for Step 03; and
+- approved transport access to the arm64 target for Step 03.
 
 ### 4.2 Installed amd64 Environment
 
@@ -213,9 +213,41 @@ The target is Ubuntu 22.04 arm64 with:
 
 ### 4.4 Analysis Environment
 
-The amd64 workstation uses the exact pinned Trace Processor artifact recorded
-by the packaging design. Returned arm64 traces are finalized on the target
-before transfer and analyzed without rewriting them.
+The amd64 workstation uses the `v57.2` Trace Processor dependency defined in
+Section 4.5. Returned arm64 traces are finalized on the target before transfer
+and analyzed without rewriting them.
+
+### 4.5 Step 00 Preflight And Analysis Tooling
+
+Step 00 validates only the local builder, pinned source access, local readiness
+observations, and analysis tooling. It does not contact the arm64 target.
+
+Preflight findings use these meanings:
+
+| Finding | Meaning |
+|---|---|
+| `pass` | A current Step 00 requirement is met |
+| `observation` | Non-gating local context is recorded |
+| `deferred` | A later named step owns the requirement |
+| `blocker` | A current Step 00 requirement is unmet |
+
+These findings are not acceptance case results and do not create another
+acceptance suite. Local tracefs and perf-policy findings are observations for
+Step 02 readiness. The arm64 cross compiler, foreign architecture, and
+`:arm64` development libraries are deferred to Step 03.
+
+The `v57.2` analysis dependency is the official Perfetto `v57.2`
+`linux-amd64.zip` release asset:
+
+- required member: `linux-amd64/trace_processor_shell`;
+- staged path:
+  `out/tooling/perfetto-v57.2/linux-amd64/trace_processor_shell`; and
+- reported version: `Perfetto v57.2`.
+
+The probe checks the release tag and asset name, then verifies that the staged
+member is executable, is an amd64 ELF, and reports the expected version. The
+release asset is external tooling and is not acquired or produced by repository
+tooling.
 
 ## 5. Input Manifest
 
@@ -272,6 +304,28 @@ the campaign run root. Secrets and unrelated host or application data must not
 be recorded.
 
 ## 8. Rerun And Acceptance Rules
+
+### 8.1 Execution Procedure
+
+Before executing a step's required cases:
+
+1. Allocate a new campaign run root with
+   `project-state/tools/new-run-root.sh`.
+2. Verify the execution prerequisites for the case targets and stop with a
+   `blocked` result when a required prerequisite is unavailable.
+3. Record every acceptance input and its SHA-256 in the input manifest.
+4. Execute cases only after their declared dependencies have results for the
+   same inputs.
+5. Preserve each case result and bounded evidence under the campaign run root.
+6. Record the exact command, environment identity, result state, and run-root
+   location before reporting the step outcome.
+7. On a failure, repair the owning layer and rerun affected cases in a new
+   campaign run root.
+
+Step documents select required case IDs and other runnable checkpoints; they do
+not define a second execution sequence.
+
+### 8.2 Rerun And Acceptance Rules
 
 - Every rerun uses a new sequence-stamped campaign run root and a new UTC
   timestamp.

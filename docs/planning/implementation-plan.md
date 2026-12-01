@@ -1,6 +1,6 @@
 # Implementation Plan: Ubuntu Perfetto Debian Packaging
 
-Status: proposed; Steps 00-04 pending
+Status: Step 00 complete; Steps 01-04 pending
 
 ## 1. Purpose
 
@@ -66,7 +66,7 @@ relationship.
 
 | Step | Work package | Milestone result | Status |
 |---|---|---|---|
-| [00](steps/step-00-implementation-baseline.md) | Implementation baseline | New build/test baseline, hosts, analysis tooling, test contract, and ledger | Pending |
+| [00](steps/step-00-implementation-baseline.md) | Implementation baseline | Builder prerequisites, analysis tooling, test contract, run-root layout, and ledger | Complete |
 | [01](steps/step-01-source-package.md) | Canonical source package | Checksummed and cleanly extractable Debian source-package set | Pending |
 | [02](steps/step-02-amd64-package-acceptance.md) | amd64 package acceptance | Native amd64 `.deb` files pass Debian integration and Perfetto smokes | Pending |
 | [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Cross-built arm64 `.deb` files pass the same checks on the target | Pending |
@@ -76,7 +76,7 @@ relationship.
 
 | Step | Hard entry gate | Runnable handoff |
 |---|---|---|
-| 00 | PRD and packaging design accepted; builder and arm64 target identifiable | Baseline manifest, host preflight, pinned analysis tooling, test contract, run-root layout, and execution ledger |
+| 00 | PRD and packaging design accepted; Ubuntu 22.04 amd64 builder identifiable | Prerequisite report, v57.2 analysis dependency, test contract, run-root layout, and execution ledger |
 | 01 | Step 00 complete | `out/debian-source/` canonical `.dsc`, `.orig.tar.gz`, `.debian.tar.xz`, checksum inventory, and source report |
 | 02 | Step 01 complete | amd64 `.deb` files, static package reports, installed-package smokes, traces, loss results, and purge evidence |
 | 03 | Step 02 complete | arm64 `.deb` files and the same package, service, trace, SDK, and purge evidence from the arm64 target |

@@ -292,7 +292,7 @@ Acceptance requires:
 - trace, config identity, package checksums, target metadata, and loss result
   recorded in bounded evidence.
 
-The analysis tool may be a pinned amd64 Trace Processor artifact on the test
+The analysis tool is the `v57.2` amd64 Trace Processor dependency on the test
 workstation. It is supporting analysis tooling, not part of the delivered
 Debian package.
 
@@ -337,7 +337,7 @@ same service, socket, system-trace, SDK, and purge checks execute on that
 target.
 
 Artifacts and logs are returned to the amd64 workstation. The returned trace
-may be analyzed by the pinned amd64 Trace Processor.
+may be analyzed by the `v57.2` amd64 Trace Processor.
 
 Ubuntu 24.04 amd64 and arm64 are deferred.
 

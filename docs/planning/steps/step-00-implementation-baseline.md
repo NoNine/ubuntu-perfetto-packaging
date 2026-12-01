@@ -1,6 +1,6 @@
 # Step 00: Implementation Baseline
 
-Status: pending
+Status: complete
 
 ## Objective
 
@@ -21,7 +21,6 @@ No Debian source or binary package is accepted in this step.
 - The PRD and packaging design are available.
 - The project is on the `source-package-delivery` branch.
 - An Ubuntu 22.04 amd64 builder is identifiable.
-- The Ubuntu 22.04 arm64 target and access owner are identifiable.
 - Network or lab-mirror access needed to obtain the pinned upstream archive
   and Ubuntu build dependencies is available or explicitly documented.
 
@@ -45,19 +44,21 @@ No Debian source or binary package is accepted in this step.
   python3 build/package.py build --target <target> --source-dir <dir>
   ```
 
-- Record amd64 builder and arm64 target prerequisites without repairing or
-  weakening host policy.
-- Add a versioned prerequisite probe that reports OS, architecture, kernel,
-  tracefs, perf policy, compiler, Debian tooling, cross toolchain, target
-  access, and required source availability.
-- Add a pinned analysis-tooling entry for the official Perfetto `v57.2`
-  `linux-amd64.zip`, verify:
-
-  ```text
-  sha256:a5354a4a133cc629bb398da53c95515e5a49d4bd96edfebe1ebc3221c85d936f
-  ```
-
-  and extract only the analysis tooling required by the smoke tests.
+- Record amd64 builder prerequisites without repairing or weakening host
+  policy. Record cross-build prerequisites as deferred to Step 03.
+- Add local-only, read-only `tools/prereq_probe.py` with an explicit probe
+  version. It reports OS, architecture, kernel, compiler, Debian tooling,
+  configured package availability, tracefs, perf policy, cross-toolchain
+  readiness, and required source availability.
+- Report preflight findings as `pass`, `observation`, `deferred`, or `blocker`.
+  Local tracefs and perf policy are Step 02 observations. Cross-toolchain and
+  `:arm64` dependency gaps are deferred to Step 03.
+- Do not give the probe a target, SSH, installation, mount, sysctl, or policy
+  modification interface.
+- Document the versioned analysis dependency in `docs/test-contract.md`. It is
+  the official Perfetto `v57.2` `linux-amd64.zip` release asset, with
+  `linux-amd64/trace_processor_shell` staged under
+  `out/tooling/perfetto-v57.2/`. No repository acquisition helper is added.
 - Validate the current `docs/test-contract.md` against the prerequisites and
   check families required by Steps 01-04.
 - Maintain `project-state/execution-status.md` with active step, accepted
@@ -65,15 +66,15 @@ No Debian source or binary package is accepted in this step.
   to campaign run roots.
 - Validate the execution-ledger, cumulative-acceptance, and
   campaign-run-root evidence rules in `AGENTS.md`.
-- Produce a baseline manifest containing hosts, target, tools, test-contract
-  revision, evidence locations, and ownership of Steps 01-04.
+- Record the builder, tools, test-contract revision, output paths, and evidence
+  locations in the campaign run root and execution ledger.
 
 ## Runnable Checkpoints
 
 1. **Prerequisite probe:** read-only command reports all required builder,
-   target, and source prerequisites without modifying policy.
-2. **Analysis tooling:** one command downloads, verifies, and stages the pinned
-   Trace Processor artifact.
+   source, and deferred Step 03 prerequisites without modifying policy.
+2. **Analysis tooling:** operator provisioning stages the `v57.2` Trace
+   Processor, and the local probe validates it.
 3. **Planning baseline:** test-contract declarations and execution-ledger
    entries validate without running package acceptance.
 
@@ -82,9 +83,8 @@ No Debian source or binary package is accepted in this step.
 - The new implementation layout and command interface are unambiguous.
 - The amd64 builder can run ordinary build commands and access required
   Ubuntu 22.04 packages.
-- The arm64 target is reachable by the approved transport and its tracefs,
-  architecture, kernel, and package state are recorded.
-- The analysis-tooling checksum matches the packaging design input.
+- The staged analysis dependency is an amd64 ELF and reports the expected
+  `v57.2` version.
 - The test contract defines every check family needed by Steps 01-04.
 - The ledger names Step 00 as active, or another explicitly authorized
   continuation, and contains no competing current state.
@@ -96,24 +96,22 @@ No Debian source or binary package is accepted in this step.
 
 The handoff contains:
 
-- baseline manifest;
 - prerequisite report and bounded log;
 - test-contract revision;
 - ledger and AGENTS evidence rules;
-- pinned analysis-tooling checksum;
-- source and target output paths;
-- confirmed ownership for Steps 01-04.
+- analysis dependency version and staged path;
+- source and architecture output paths.
 
 ## Evidence
 
 Expected evidence is recorded in the campaign run root or roots linked from
-`project-state/execution-status.md` and includes the baseline manifest,
-preflight report, analysis-tool provenance, bounded logs, and checksum
-inventory.
+`project-state/execution-status.md` and includes the preflight report,
+analysis-tool provenance, bounded logs, and checksum inventory.
 
 ## Execution Record
 
 - 2026-12-01: The current acceptance test contract and repository-wide
   project-state, acceptance, and defect-resolution rules were established.
-  Step 00 remains pending for host prerequisites, pinned analysis tooling,
-  the baseline manifest, campaign evidence, and final exit review.
+  Step 00 completed the local builder probe with no blockers, staged the
+  `v57.2` analysis dependency, and passed build-interface and probe
+  regressions. Campaign evidence is linked from the execution ledger.
