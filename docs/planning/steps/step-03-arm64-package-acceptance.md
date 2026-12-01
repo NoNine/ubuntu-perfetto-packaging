@@ -45,12 +45,26 @@ on the supported Ubuntu 22.04 arm64 target.
   producer, config, and loss metadata.
 - Restore or record the target package state required by the test contract.
 
-## Test Selection
+## Required Test Cases
 
-Run the `linux-arm64` plan from the
-[acceptance test contract](../../test-contract.md). All selected required
-cases must pass or have an explicitly authorized qualification before this
-step is accepted.
+The following cases from the
+[acceptance test contract](../../test-contract.md) gate this step:
+
+- `SRC-001`
+- `SRC-002`
+- `PKG-001`
+- `PKG-002`
+- `PKG-003`
+- `SVC-001`
+- `SVC-002`
+- `CAP-001`
+- `SDK-001`
+- `SDK-002`
+- `LIF-001`
+- `LIF-002`
+
+All must pass or have an explicitly authorized qualification before this step
+is accepted.
 
 ## Runnable Checkpoints
 

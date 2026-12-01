@@ -44,12 +44,26 @@ packages.
 - Remove and purge the packages and verify the design-owned retention and
   group behavior.
 
-## Test Selection
+## Required Test Cases
 
-Run the `linux-amd64` plan from the
-[acceptance test contract](../../test-contract.md). All selected required
-cases must pass or have an explicitly authorized qualification before this
-step is accepted.
+The following cases from the
+[acceptance test contract](../../test-contract.md) gate this step:
+
+- `SRC-001`
+- `SRC-002`
+- `PKG-001`
+- `PKG-002`
+- `PKG-003`
+- `SVC-001`
+- `SVC-002`
+- `CAP-001`
+- `SDK-001`
+- `SDK-002`
+- `LIF-001`
+- `LIF-002`
+
+All must pass or have an explicitly authorized qualification before this step
+is accepted.
 
 ## Runnable Checkpoints
 

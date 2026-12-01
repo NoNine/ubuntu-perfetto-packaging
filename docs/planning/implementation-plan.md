@@ -84,9 +84,9 @@ relationship.
 
 ## 6. Test Contract
 
-Step 00 creates a focused `docs/test-contract.md`. It owns stable test-case
-identifiers, host prerequisites, plan membership, input manifests, case
-dependencies, rerun behavior, and evidence formats.
+The current `docs/test-contract.md` owns stable test-case identifiers, host
+prerequisites, target applicability, input manifests, case dependencies, rerun
+behavior, and evidence requirements.
 
 The contract must cover these check families:
 
@@ -98,18 +98,10 @@ The contract must cover these check families:
 - packaged SDK consumer build and TrackEvent capture;
 - remove and purge state and operator-artifact retention.
 
-Plan selection is fixed by step:
-
-| Step | Plan |
-|---|---|
-| 01 | `source-package` |
-| 02 | `linux-amd64` |
-| 03 | `linux-arm64` |
-| 04 | `delivery` |
-
-Step documents name their selected plan and treat its required case results as
-gates. They do not duplicate the test registry or define per-step variants of
-the cases.
+Each step owns its gate selection and names the required case IDs directly in
+its `Required Test Cases` section. A case ID may appear in multiple steps when
+the same contract applies to different work or targets; its definition
+remains owned once by the test contract.
 
 ## 7. Evidence Rules
 

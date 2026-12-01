@@ -5,9 +5,9 @@ Status: current
 ## 1. Purpose
 
 This document owns the cumulative acceptance suite for the Ubuntu Perfetto
-Debian packaging project. It defines stable test-case identities, plans,
-execution prerequisites, input binding, dependencies, result states, rerun
-behavior, and evidence format.
+Debian packaging project. It defines stable test-case identities, execution
+prerequisites, input binding, dependencies, result states, rerun behavior, and
+evidence requirements.
 
 The [PRD](prd.md) owns required outcomes. The
 [Ubuntu Perfetto packaging design](ubuntu-perfetto-packaging-design.md) owns
@@ -19,8 +19,9 @@ step gates, runnable handoffs, and evidence placement.
 
 - The project has one cumulative test suite. A case validates a project
   contract; it does not belong to an implementation step or architecture.
-- Plans select cases and bind them to a target. Steps 01-04 select plans and
-  treat case results as gates; they do not define separate acceptance suites.
+- Gate selection is outside this contract: implementation work names the case
+  IDs it requires. The test contract does not map cases to implementation work
+  or define separate acceptance suites.
 - The same package, service, capture, SDK, and lifecycle cases validate amd64
   and arm64. Architecture changes the execution environment and expected
   binary architecture, not the case's contract.
@@ -29,48 +30,34 @@ step gates, runnable handoffs, and evidence placement.
   for that campaign.
 - Tests of build helpers, fixture setup, or other project tooling may exist
   outside this contract. They do not substitute for package-level acceptance.
-- Step 04 makes the final acceptance decision after all required plans and
-  the delivery reconciliation pass.
+- Final delivery acceptance requires `DEL-001` and all required prior case
+  results.
 - `Status: current` makes this contract normative. It does not claim that the
-  executable harness exists yet: the step that activates a case owns adding
-  its entry point and fixtures before selecting the plan for acceptance.
+  executable harness exists yet: implementation work that activates a case
+  owns adding its entry point and fixtures before acceptance.
 
-## 3. Plans
-
-| Plan | Purpose | Selected by |
-|---|---|---|
-| `source-package` | Validate the canonical source-package set and clean extraction | Step 01 |
-| `linux-amd64` | Validate amd64 packages, installed integration, captures, SDK, and lifecycle | Step 02 |
-| `linux-arm64` | Validate arm64 packages on the arm64 target with returned-trace analysis | Step 03 |
-| `delivery` | Reconcile accepted artifacts, checksums, evidence, and architecture coverage | Step 04 |
-
-The `linux-amd64` and `linux-arm64` plans select the source cases plus the
-same target-qualified cases. Their only differences are target metadata,
-package inputs, execution environments, returned artifacts, and expected
-architecture.
-
-## 4. Test Case Registry
+## 3. Test Case Registry
 
 Case IDs are stable interfaces. A retired case keeps its ID and records its
 retirement rather than being renumbered.
 
-| ID | Acceptance outcome | Plans | Depends on |
+| ID | Acceptance outcome | Targets | Depends on |
 |---|---|---|---|
-| `SRC-001` | Source set, metadata, pin, version, and declarations are correct | `source-package`, `linux-amd64`, `linux-arm64` | None |
-| `SRC-002` | Clean extraction reproduces the expected source and Debian tree | `source-package`, `linux-amd64`, `linux-arm64` | `SRC-001` |
-| `PKG-001` | Runtime and development package layout and ownership are correct | `linux-amd64`, `linux-arm64` | `SRC-001` |
-| `PKG-002` | Architecture, ABI, dependency, and version metadata are correct | `linux-amd64`, `linux-arm64` | `SRC-001` |
-| `PKG-003` | Lintian and systemd-unit validation pass | `linux-amd64`, `linux-arm64` | `PKG-001` |
-| `SVC-001` | Clean install and explicit service enablement behave correctly | `linux-amd64`, `linux-arm64` | `PKG-001`, `PKG-002`, `PKG-003` |
-| `SVC-002` | Producer health, accounts, sockets, and access boundaries are correct | `linux-amd64`, `linux-arm64` | `SVC-001` |
-| `CAP-001` | Installed services produce a usable scheduler capture with zero nonzero `data_loss` | `linux-amd64`, `linux-arm64` | `SVC-002` |
-| `SDK-001` | A consumer builds using only installed `perfetto-dev` metadata | `linux-amd64`, `linux-arm64` | `PKG-001`, `PKG-002` |
-| `SDK-002` | The packaged-SDK consumer emits expected TrackEvents into a lossless trace | `linux-amd64`, `linux-arm64` | `SDK-001`, `SVC-002` |
-| `LIF-001` | Package removal preserves required groups and operator artifacts | `linux-amd64`, `linux-arm64` | `SVC-001`, `CAP-001`, `SDK-002` |
-| `LIF-002` | Purge removes package state while preserving operator artifacts | `linux-amd64`, `linux-arm64` | `LIF-001` |
-| `DEL-001` | Final manifests and evidence reconcile the canonical source and both architecture packages | `delivery` | All required prior cases |
+| `SRC-001` | Source set, metadata, pin, version, and declarations are correct | Source, amd64, arm64 | None |
+| `SRC-002` | Clean extraction reproduces the expected source and Debian tree | Source, amd64, arm64 | `SRC-001` |
+| `PKG-001` | Runtime and development package layout and ownership are correct | amd64, arm64 | `SRC-001` |
+| `PKG-002` | Architecture, ABI, dependency, and version metadata are correct | amd64, arm64 | `SRC-001` |
+| `PKG-003` | Lintian and systemd-unit validation pass | amd64, arm64 | `PKG-001` |
+| `SVC-001` | Clean install and explicit service enablement behave correctly | amd64, arm64 | `PKG-001`, `PKG-002`, `PKG-003` |
+| `SVC-002` | Producer health, accounts, sockets, and access boundaries are correct | amd64, arm64 | `SVC-001` |
+| `CAP-001` | Installed services produce a usable scheduler capture with zero nonzero `data_loss` | amd64, arm64 | `SVC-002` |
+| `SDK-001` | A consumer builds using only installed `perfetto-dev` metadata | amd64, arm64 | `PKG-001`, `PKG-002` |
+| `SDK-002` | The packaged-SDK consumer emits expected TrackEvents into a lossless trace | amd64, arm64 | `SDK-001`, `SVC-002` |
+| `LIF-001` | Package removal preserves required groups and operator artifacts | amd64, arm64 | `SVC-001`, `CAP-001`, `SDK-002` |
+| `LIF-002` | Purge removes package state while preserving operator artifacts | amd64, arm64 | `LIF-001` |
+| `DEL-001` | Final manifests and evidence reconcile the canonical source and both architecture packages | Delivery | All required prior cases |
 
-### 4.1 Source Cases
+### 3.1 Source Cases
 
 `SRC-001` verifies:
 
@@ -90,7 +77,7 @@ retirement rather than being renumbered.
   tool is embedded; and
 - extraction does not modify repository files.
 
-### 4.2 Package Cases
+### 3.2 Package Cases
 
 `PKG-001` verifies runtime and development package contents at their
 design-owned paths, including package ownership and modes. It covers packaged
@@ -99,7 +86,7 @@ SDK headers, generated protobuf schemas, static library, and package metadata.
 
 `PKG-002` verifies:
 
-- Debian architecture fields match the selected plan;
+- Debian architecture fields match the execution target;
 - all packaged executables and ELF objects have the expected architecture;
 - every static library is the expected architecture;
 - no foreign-architecture binary or library is present;
@@ -113,7 +100,7 @@ SDK headers, generated protobuf schemas, static library, and package metadata.
 - both packaged units pass `systemd-analyze verify`; and
 - packaged command versions match the pinned revision.
 
-### 4.3 Installed Integration Cases
+### 3.3 Installed Integration Cases
 
 `SVC-001` installs the exact runtime and development packages on a clean
 environment and verifies:
@@ -134,7 +121,7 @@ environment and verifies:
 - ordinary users cannot access tracefs while the packaged privileged producer
   can.
 
-### 4.4 Capture Cases
+### 3.4 Capture Cases
 
 `CAP-001` uses the installed CLI and services with a bounded ftrace
 configuration centered on `sched/sched_switch`. A short deterministic workload
@@ -146,7 +133,7 @@ must produce:
 - recorded config identity, package checksums, target metadata, and analysis
   tool identity.
 
-### 4.5 SDK Cases
+### 3.5 SDK Cases
 
 `SDK-001` compiles the contract-owned example worker using only installed
 `perfetto-dev` pkg-config or CMake metadata, headers, and the packaged static
@@ -157,7 +144,7 @@ build output.
 TrackEvents. The trace must contain the expected slices and counters with zero
 nonzero `data_loss` rows and must be analyzable by the pinned Trace Processor.
 
-### 4.6 Lifecycle Cases
+### 3.6 Lifecycle Cases
 
 `LIF-001` removes both binary packages and verifies that:
 
@@ -172,7 +159,7 @@ nonzero `data_loss` rows and must be analyzable by the pinned Trace Processor.
 - the `perfetto` group is removed; and
 - operator-owned trace artifacts remain unchanged.
 
-### 4.7 Delivery Case
+### 3.7 Delivery Case
 
 `DEL-001` verifies that:
 
@@ -185,12 +172,12 @@ nonzero `data_loss` rows and must be analyzable by the pinned Trace Processor.
 - the delivery checksum inventory covers the canonical source package and both
   architecture package sets.
 
-## 5. Execution Environments And Prerequisites
+## 4. Execution Environments And Prerequisites
 
-Prerequisites belong to the environment role and plan. A case does not
-redefine host prerequisites.
+Prerequisites belong to the environment role and execution target. A case does
+not redefine host prerequisites.
 
-### 5.1 Builder
+### 4.1 Builder
 
 The builder is Ubuntu 22.04 amd64 with:
 
@@ -203,7 +190,7 @@ The builder is Ubuntu 22.04 amd64 with:
   dependencies recorded by the packaging design; and
 - approved transport access to the arm64 target.
 
-### 5.2 Installed amd64 Environment
+### 4.2 Installed amd64 Environment
 
 The installed-validation environment is clean Ubuntu 22.04 amd64 with:
 
@@ -213,7 +200,7 @@ The installed-validation environment is clean Ubuntu 22.04 amd64 with:
 - a native compiler for the packaged-SDK consumer; and
 - the capacity to run the bounded deterministic capture workload.
 
-### 5.3 arm64 Target
+### 4.3 arm64 Target
 
 The target is Ubuntu 22.04 arm64 with:
 
@@ -224,21 +211,20 @@ The target is Ubuntu 22.04 arm64 with:
 - approved transfer and command access from the amd64 workstation; and
 - the capacity to run the bounded deterministic capture workload.
 
-### 5.4 Analysis Environment
+### 4.4 Analysis Environment
 
 The amd64 workstation uses the exact pinned Trace Processor artifact recorded
 by the packaging design. Returned arm64 traces are finalized on the target
 before transfer and analyzed without rewriting them.
 
-## 6. Input Manifest
+## 5. Input Manifest
 
-Before a plan runs, record every acceptance input with:
+Before a test run, record every acceptance input with:
 
-- a stable role;
 - source and target architecture;
 - repository-relative or run-root-relative path;
 - SHA-256 checksum;
-- producing step or external provenance; and
+- producing workflow or external provenance; and
 - whether the input is a canonical source file, binary package, trace config,
   SDK fixture, analysis tool, or target identity.
 
@@ -249,21 +235,7 @@ evidence copied into the campaign run root must match the input manifest.
 A changed source package, binary package, config, fixture, or analysis tool
 invalidates prior results that consumed the previous input.
 
-Input roles are:
-
-| Role | Content |
-|---|---|
-| `source-set` | Canonical `.dsc`, `.orig.tar.gz`, and `.debian.tar.xz` |
-| `source-checksums` | Checksum inventory for the canonical source set |
-| `runtime-deb` | Exact architecture-specific `perfetto` package |
-| `dev-deb` | Exact architecture-specific `perfetto-dev` package |
-| `binary-checksums` | Checksum inventory for the architecture package set |
-| `trace-config` | Reviewed bounded system-capture configuration |
-| `sdk-fixture` | Example worker source and contract-owned SDK inputs |
-| `trace-processor` | Pinned analysis-tool artifact |
-| `target-identity` | Run-scoped target identifier and connection metadata without credentials |
-
-## 7. Dependencies And Result States
+## 6. Dependencies And Result States
 
 A case uses one of these states:
 
@@ -281,49 +253,37 @@ A case with an unmet dependency is `blocked`, not an empty success. Missing
 sources, missing packages, missing traces, unavailable services, and incomplete
 evidence are never converted to `pass`.
 
-## 8. Case Results And Evidence
+## 7. Evidence Requirements
 
-Each case writes `<run-root>/cases/<case-id>/case-result.json` with:
+For each executed case, preserve or reference bounded evidence containing:
 
-- `schema_version`;
-- `case_id`;
-- `plan`;
-- `target`;
-- `status`;
-- UTC `started_at` and `finished_at`;
-- `environment` identity, including host role, OS, architecture, and kernel;
-- `inputs`, each with role, path, and SHA-256;
-- `commands`, each with a stable command ID, exact rendered command with
-  credentials redacted, exit status, and bounded log path;
-- `assertions`, each with a stable assertion ID, result, and concise detail;
-- `artifacts`, each with role, path, and SHA-256;
-- `loss`, when applicable, including `data_loss` row count and
-  `ftrace_setup_errors`;
-- `failure`, when applicable, including reason and owning layer; and
-- `qualification`, only when the state is `qualified`.
+- the case ID and result state;
+- exact input and produced-artifact paths and SHA-256 checksums;
+- execution target and environment identity;
+- command logs under the campaign run root;
+- assertion results needed to establish the case outcome;
+- applicable trace-loss and `ftrace_setup_errors` results;
+- failure and owning-layer details for `fail` or `blocked`; and
+- the authorizing owner, scope, and rationale for `qualified`.
 
-Case-owned artifacts are stored under `<run-root>/cases/<case-id>/artifacts/`.
-Each plan writes `<run-root>/run-summary.json` with the campaign and run-root
-identity, source revision, selected plan, input-manifest identity, case-result
-paths, and overall status.
+The evidence representation and filenames may be selected when the test
+runner is implemented. Detailed command output remains in bounded logs under
+the campaign run root. Secrets and unrelated host or application data must not
+be recorded.
 
-Detailed command output belongs in
-`<run-root>/logs/<case-id>-<phase>-<YYYYMMDDTHHMMSSZ>.log`. Secrets and
-unrelated host or application data must not be recorded.
-
-## 9. Rerun And Acceptance Rules
+## 8. Rerun And Acceptance Rules
 
 - Every rerun uses a new sequence-stamped campaign run root and a new UTC
   timestamp.
 - A rerun must rebuild or freshly verify the exact inputs it accepts; evidence
   from a superseded package set is reference only.
 - A case and its dependants rerun after a changed shared input or contract.
-- A plan passes only when every selected required case is `pass` or has an
-  explicitly authorized qualification.
-- Step 04 accepts only after `DEL-001` passes with no unresolved blocker and
-  no stale artifact identity.
+- A set of required cases passes only when every selected case is `pass` or
+  has an explicitly authorized qualification.
+- Delivery acceptance requires `DEL-001`, no unresolved blocker, and no stale
+  artifact identity.
 
-## 10. Out Of Scope
+## 9. Out Of Scope
 
 - upstream Perfetto unit, integration, and release-qualification suites;
 - broad performance, overhead, PMU, trigger, or high-rate capture

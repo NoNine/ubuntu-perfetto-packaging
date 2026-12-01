@@ -41,12 +41,16 @@ architecture builds.
 - Publish the canonical source set under `out/debian-source/` with a source
   report and checksum inventory.
 
-## Test Selection
+## Required Test Cases
 
-Run the `source-package` plan from the
-[acceptance test contract](../../test-contract.md). All selected required
-cases must pass or have an explicitly authorized qualification before this
-step is accepted.
+The following cases from the
+[acceptance test contract](../../test-contract.md) gate this step:
+
+- `SRC-001`
+- `SRC-002`
+
+Both must pass or have an explicitly authorized qualification before this step
+is accepted.
 
 ## Runnable Checkpoints
 

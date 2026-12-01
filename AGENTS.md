@@ -21,9 +21,9 @@ are outside this repository's acceptance scope.
    build mechanics, Debian-specific runtime behavior, and package-validation
    design.
 3. [`docs/test-contract.md`](docs/test-contract.md) owns the cumulative
-   acceptance suite, stable test-case identities, plans, execution
-   prerequisites, input binding, dependencies, result states, rerun behavior,
-   and evidence formats.
+   acceptance suite, stable test-case identities, execution prerequisites,
+   input binding, dependencies, result states, rerun behavior, and evidence
+   requirements.
 4. Documents under `docs/discussions/` are non-normative research and
    discussion references. They do not override the PRD or packaging design.
 5. Source files, package metadata, generated package artifacts, installed
@@ -82,8 +82,8 @@ when creating, restructuring, or revising documentation.
 ## Acceptance And Project State
 
 - The project has one cumulative acceptance suite. Test cases belong to that
-  suite; implementation steps select plans and gate work but do not define
-  separate per-step acceptance suites.
+  suite; implementation steps name required case IDs to gate their work but
+  do not define separate per-step acceptance suites.
 - amd64 and arm64 reuse the same package, service, capture, SDK, and lifecycle
   cases with different inputs and environments.
 - Acceptance consumes the exact source and binary packages identified in the
