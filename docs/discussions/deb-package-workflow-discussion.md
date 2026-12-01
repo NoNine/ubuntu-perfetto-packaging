@@ -172,7 +172,7 @@ Open questions for the discussion:
 - **[U5]** Ubuntu contributor documentation, [How to upload packages to a PPA](https://ubuntu.com/project/docs/contributors/new-package/upload-packages-to-a-ppa/), accessed 2026-08-10.
 - **[U6]** Launchpad documentation, [Building a source package](https://documentation.ubuntu.com/launchpad/en/latest/user/reference/packaging/ppas/building-a-source-package/), accessed 2026-08-10.
 - **[O1]** [Ubuntu Perfetto packaging design](../ubuntu-perfetto-packaging-design.md), repository document.
-- **[O2]** [Pinned baseline](../ubuntu-perfetto-packaging-design.md#2-pinned-baseline), repository document.
-- **[O3]** [Source package](../ubuntu-perfetto-packaging-design.md#3-source-package), repository document.
-- **[O4]** [Build and release flow](../ubuntu-perfetto-packaging-design.md#7-build-and-release-flow), repository document.
-- **[O5]** [Binary packages](../ubuntu-perfetto-packaging-design.md#5-binary-packages), repository document.
+- **[O2]** [Pinned baseline](../ubuntu-perfetto-packaging-design.md#3-pinned-baseline), repository document.
+- **[O3]** [Source package](../ubuntu-perfetto-packaging-design.md#4-source-package), repository document.
+- **[O4]** [Build and release flow](../ubuntu-perfetto-packaging-design.md#8-build-and-release-flow), repository document.
+- **[O5]** [Binary packages](../ubuntu-perfetto-packaging-design.md#6-binary-packages), repository document.

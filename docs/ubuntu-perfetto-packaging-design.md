@@ -1,18 +1,115 @@
 # Ubuntu Perfetto Debian Packaging Design
 
-Status: proposed reference design
+Status: current
 
 ## 1. Purpose
 
 This document defines the Debian source and binary package structure for a
 pinned Perfetto release on Ubuntu 22.04. It owns the revision pin, package
-layout, build mechanics, Debian-specific service integration, and the
-installed-package smoke design.
+layout, build mechanics, identities, systemd units, socket permissions,
+maintainer-script behavior, host prerequisites, and installed-package smoke
+design. These are inputs to source-package generation, not post-install
+implementation choices.
 
 The [PRD](prd.md) owns required outcomes and scope. The research under
 [`discussions/`](discussions/) is non-normative.
 
-## 2. Pinned Baseline
+## 2. Architecture at a glance
+
+Perfetto separates the tracing system into the following responsibilities:
+
+- **Consumers** configure, start, stop, and read sessions.
+- **`traced`** is the long-lived session manager, producer registry, config
+  router, and central-buffer owner.
+- **Producers** expose named data sources and write protobuf `TracePacket`s
+  through shared memory. Producers are not trusted to decide what a session
+  may collect.
+- **`traced_probes`** is the privileged producer for tracefs, `/proc`, `/sys`,
+  and Linux perf sources.
+- **Trace Processor** parses the finished protobuf stream and provides SQL and
+  UI analysis.
+
+Ubuntu-specific integrations are kept as producers rather than added to the
+core service. The `linux.systemd_journald` source, for example, runs inside
+`traced_probes` and emits selected journal records without making `traced`
+understand journald storage or filtering semantics.
+
+```mermaid
+flowchart TB
+  subgraph Operators[Operators and automation]
+    CLI[perfetto CLI]
+    Agent[Capture agent / CI job]
+    UI[Perfetto UI or local Trace Processor]
+  end
+
+  subgraph Runtime[Target host]
+    Consumer["Consumer endpoint<br/>group perfetto, 0660"]
+    Service["traced<br/>sessions + registry + buffers"]
+    ProducerSock["Producer endpoint<br/>world-writable 0666"]
+    Probes["traced_probes<br/>tracefs + /proc + /sys + perf"]
+    App["Instrumented application<br/>Perfetto SDK producer"]
+    Output["Trace artifact<br/>operator-chosen path"]
+  end
+
+  Kernel["Linux kernel<br/>tracefs + perf events"] --> Probes
+  Journald[systemd-journald] --> Probes
+  CLI --> Consumer --> Service
+  Agent --> CLI
+  App --> ProducerSock --> Service
+  Probes --> ProducerSock
+  Service --> Output
+  Output --> UI
+  UI --> Analysis[PerfettoSQL / metrics / reports]
+```
+
+The overview includes journald, UI, capture automation, and capture-policy
+context so the package is understood within the complete tracing system. The
+PRD still owns acceptance scope: broad journald and trigger workflows, UI
+operation, and general capture policy are not package gates.
+
+### 2.1 Runtime components and ownership
+
+| Component | Runs as | Responsibility | Owner |
+| --- | --- | --- | --- |
+| `traced` | unprivileged `DynamicUser` service (supplementary group `perfetto`) | Session lifecycle, data-source registry, config validation/routing, central buffers, flush/stop, consumer readback | Packaging maintainers for the service ABI and package; operators for sessions |
+| `traced_probes` | root service with the Debian 56.0-1 minimal systemd hardening (`PrivateTmp`, `ProtectHome`); capability-bounded profile is a future option only if validated | Reads tracefs, `/proc`, `/sys`, and perf; converts records to Perfetto packets | Packaging maintainers, with host/kernel administrators |
+| `perfetto` CLI | invoking operator or capture-agent account | Submits config, controls a session, writes or streams the result | Operators and capture automation |
+| Perfetto SDK library (`perfetto-dev`) | application account | Registers `track_event` or custom data sources and emits app-owned events | Application teams for event semantics; packaging maintainers for the SDK ABI |
+| `linux.systemd_journald` source (in `traced_probes`) | runs inside root `traced_probes` | Reads a filtered journald view and emits structured log packets when a capture config selects it | Operators and security review; not an acceptance gate |
+| systemd units | PID 1 | Starts services in the right order, restarts failed daemons, and creates `/run/perfetto` at runtime | Packaging maintainers |
+| Trace Processor / UI | analyst account or local browser | Parses, queries, and visualizes a completed trace | Analysts; Trace Processor is external tooling |
+| Capture policy and configs | configuration repository | Defines approved source sets, retention, redaction, and trigger policy | Operators with security/privacy review; outside package acceptance |
+| Kernel configuration and tracefs availability | host kernel | Provides tracepoints, PMU events, clocks, and permissions | Host/kernel administrators |
+
+The packaging maintainers own the service ABI and package release.
+Application teams own the meaning and rate of their custom events. No role
+owns another team's event semantics, and application events are not an audit
+record.
+
+### 2.2 Responsibility boundary
+
+The boundary is intentionally split into four planes:
+
+1. **Control plane:** only consumers in the `perfetto` group, or an approved
+   capture agent, may submit a `TraceConfig`, activate a trigger, stop a
+   session, or read a trace. The control plane is the authority to collect
+   sensitive data.
+2. **Data plane:** producers may register named sources and write packets while
+   the service is running. A producer cannot enable ftrace, change another
+   producer's config, read central buffers, or read another process's memory.
+3. **Kernel plane:** `traced_probes` alone changes tracefs and opens privileged
+   perf events. The service does not hand tracefs file descriptors to
+   applications.
+4. **Analysis plane:** Trace Processor reads a completed artifact. SQL
+   predicates and UI visibility are analysis choices; they do not
+   retroactively reduce collection or redact a file already written.
+
+The service is responsible for lifecycle and resource enforcement, not for
+deciding whether a slice named `database.query` is semantically correct. The
+application is responsible for event correctness, bounded names, units, and
+privacy.
+
+## 3. Pinned Baseline
 
 - Perfetto tag: `v57.2`
 - Perfetto commit:
@@ -30,7 +127,7 @@ change and must be documented here before implementation.
 The protobuf trace format and SQL analysis files are portable across
 architectures. Binaries and static libraries are architecture-specific.
 
-## 3. Source Package
+## 4. Source Package
 
 The canonical Debian source package set is:
 
@@ -68,7 +165,7 @@ debian/
 The source package must extract with `dpkg-source -x` and build without
 consuming project-local development-build output.
 
-## 4. Build Dependencies
+## 5. Build Dependencies
 
 The source package declares these build dependencies:
 
@@ -96,11 +193,51 @@ The package build uses:
 The GN invocation disables integration tests and upstream unit-test targets
 that are not part of acceptance.
 
-## 5. Binary Packages
+The package build uses the Debian hardening policy and the following fixed GN
+arguments:
 
-### 5.1 `perfetto`
+```text
+is_debug=false
+use_custom_libcxx=false
+is_hermetic_clang=false
+is_clang=false
+skip_buildtools_check=true
+enable_perfetto_integration_tests=false
+enable_perfetto_unittests=false
+enable_perfetto_x64_cpu_opt=false
+enable_perfetto_re2=false
+perfetto_use_system_protobuf=true
+perfetto_use_system_zlib=true
+perfetto_enable_git_rev_version_header=false
+target_os="linux"
+sysroot="/"
+```
+
+The target CPU and architecture-specific compiler flags come from the Debian
+host architecture. `DEB_BUILD_MAINT_OPTIONS` enables all Debian hardening
+options, and `dpkg-buildflags` supplies the exported compiler and linker
+flags. The private runtime library uses the link-time rpath
+`/usr/lib/perfetto`.
+
+The package build invokes `dh_installsysusers` explicitly. Jammy's debhelper
+13.6 predates the `dh-sequence-installsysusers` addon, so relying on the
+default sequence would omit the `perfetto` group declaration.
+
+## 6. Binary Packages
+
+The package set has one runtime package and one optional development package:
+
+| Package | Required contents | Intended installation |
+| --- | --- | --- |
+| `perfetto` | `perfetto`, `traced`, `traced_probes`, systemd units, manpages, identity metadata, and docs | Every target that captures traces |
+| `perfetto-dev` | SDK headers (modular), `libperfetto_sdk.a`, exported protobuf schemas, and CMake/pkg-config metadata | Build machines and targets compiling custom applications |
+
+### 6.1 `perfetto`
 
 Architecture: `amd64` and `arm64`.
+
+This is the runtime package for every target that captures traces. It remains
+usable without `perfetto-dev`.
 
 Required installed files:
 
@@ -119,14 +256,15 @@ Required installed files:
 /usr/share/doc/perfetto/README.source
 ```
 
-The runtime package depends on `systemd` and dynamically generated shared
-library dependencies. It declares an rpath of `/usr/lib/perfetto` for the
-private runtime library.
-
 The package ships no capture configs, output directories, conffiles, or
 tmpfiles.
 
-### 5.2 `perfetto-dev`
+The runtime package depends on `systemd` and the shared-library dependencies
+generated by `dpkg-shlibdeps`. Build and installed-package validation run on
+Ubuntu 22.04; the package must not acquire a newer C library or C++ runtime
+requirement from an unrelated build host.
+
+### 6.2 `perfetto-dev`
 
 Architecture: `amd64` and `arm64`.
 
@@ -156,24 +294,42 @@ The development package does not ship:
 `perfetto-dev` depends on `zlib1g-dev` to close the static library link
 contract.
 
-## 6. Identity, Services, And Sockets
+This package is optional. It is installed on build machines and targets that
+compile Perfetto SDK consumers; it does not replace the runtime package on a
+capture target.
+
+The packaged SDK is a release build. Its metadata supplies the matching
+`-fno-rtti` flag, and consumers define `NDEBUG` to match the release DCHECK
+state of the static library.
+
+`trace_processor_shell` is not packaged. Analysis hosts consume the separate
+`v57.2` analysis dependency. The daemon, CLI, SDK headers, static client
+library, and protobuf schemas remain on the single revision in Section 3 so
+the producer protocol and `TraceConfig` schema cannot drift between packages.
+
+## 7. Ubuntu 22.04 Runtime Integration
+
+### 7.1 Accounts, Groups, And Paths
 
 The persistent identity is the `perfetto` group, declared through
-`systemd-sysusers`:
+`systemd-sysusers`. No static service user is created.
 
 ```text
-g perfetto
+# The only persistent identity: the consumer group for socket ownership.
+# No static service accounts; traced uses DynamicUser.
+g perfetto -
 ```
 
-No static service user is created.
+This follows the Debian `perfetto` 56.0-1 identity model while selecting the
+sysusers mechanism upstream Debian adopted after that release. The package
+does not grant group membership; operators and capture agents join `perfetto`
+explicitly when they need the consumer control path.
 
-`traced.service` runs the broker as a systemd `DynamicUser` and receives
-supplementary group `perfetto`. It owns the consumer-facing control boundary.
-
-`traced-probes.service` runs as root because the pinned Debian model exposes
-tracefs, `/proc`, `/sys`, and privileged perf sources through the probes
-service. It uses the established minimal hardening and must not weaken host
-policy.
+| Identity | Access |
+| --- | --- |
+| `perfetto` group | Consumer socket (0660). Operators and capture agents join this group to control sessions and read traces through the service |
+| `traced` (DynamicUser) | Runtime identity of the broker; no persistent account. Supplementary group `perfetto` lets it set socket ownership |
+| `traced_probes` (root) | Kernel interfaces only (tracefs, `/proc`, `/sys`, perf); runs as root with Debian 56.0-1 minimal hardening (`PrivateTmp`, `ProtectHome`). A capability-bounded profile is a future option only if validated |
 
 The service contract uses:
 
@@ -185,16 +341,192 @@ The service contract uses:
   mode 0666
 ```
 
-Installation registers the units but does not enable or start them. Operators
-explicitly enable and start the services.
+The consumer socket is the authorization boundary for session control and
+trace readback. The producer endpoint is world-writable so unprivileged
+processes can register and emit events. Producers are never trusted: the
+service validates producer input, appends the producer UID for offline
+attestation, and keeps producers isolated from central buffers. Registration
+grants no consumer control, tracefs access, or kernel privilege.
+Producer-name filters and buffer sizing are session activation and resource
+controls, not admission controls.
 
-`traced-probes.service` starts after `traced.service`. A clean restart starts
-the broker first, waits for the consumer socket, starts probes, and confirms
-producer registration through `perfetto --query`.
+The runtime directory `/run/perfetto` is owned and created by
+`traced.service` with mode `0755`. Socket paths are set explicitly on both
+services so neither daemon falls back to a `/tmp` path.
 
-## 7. Build And Release Flow
+Trace output must use an operator-selected path outside `/tmp` and a
+restrictive umask, for example `007`. Traces commonly contain command lines,
+file paths, request data, and application strings. The package creates no
+trace-output directory, capture config, conffile, or tmpfile. An
+operator-owned retention policy is required, but package removal and purge
+preserve trace artifacts regardless of that policy.
 
-### 7.1 Canonical Source First
+### 7.2 systemd Services
+
+The units are installed under `/usr/lib/systemd/system` through the Jammy
+usrmerge path. The exact packaged `traced.service` contract is:
+
+```ini
+[Unit]
+Description=Perfetto tracing service daemon
+Documentation=https://perfetto.dev/docs/
+
+[Service]
+# The service handles its own daemonization.
+Type=forking
+
+# Explicitly set socket paths to guarantee agreement between the service,
+# probes, and clients, overriding any internal build defaults.
+Environment=PERFETTO_PRODUCER_SOCK_NAME=/run/perfetto/traced-producer.sock
+Environment=PERFETTO_CONSUMER_SOCK_NAME=/run/perfetto/traced-consumer.sock
+
+# Define socket access controls:
+# Producer (0666): world-writable to allow any process to emit trace events.
+# Consumer (0660): restricted to members of the 'perfetto' group.
+ExecStart=/usr/sbin/traced \
+    --background \
+    --set-socket-permissions perfetto:0666:perfetto:0660
+
+Restart=on-failure
+RestartSec=2s
+
+# Security: run as a transient, unprivileged user; join the static 'perfetto'
+# group only to set socket ownership.
+DynamicUser=yes
+SupplementaryGroups=perfetto
+
+RuntimeDirectory=perfetto
+RuntimeDirectoryMode=0755
+
+NoNewPrivileges=true
+PrivateTmp=no
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectHome=true
+ProtectSystem=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The exact packaged `traced-probes.service` contract is:
+
+```ini
+[Unit]
+Description=Perfetto data sources for system tracing (ftrace and /proc pollers)
+Documentation=https://perfetto.dev/docs/
+Requires=traced.service
+After=traced.service local-fs.target
+RequiresMountsFor=/sys/kernel/tracing
+ConditionPathIsDirectory=/sys/kernel/tracing
+
+[Service]
+Type=forking
+Environment=PERFETTO_PRODUCER_SOCK_NAME=/run/perfetto/traced-producer.sock
+ExecStart=/usr/sbin/traced_probes --background
+Restart=on-failure
+RestartSec=2s
+User=root
+Group=root
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Both units are enabled through `multi-user.target`. The probes unit requires
+the broker and tracefs mount before it can start. `traced.service` does not
+depend on or start after the probes service.
+
+### 7.3 Install, Start, And Restart
+
+Package installation registers the units with
+`dh_installsystemd --no-enable --no-start`. It does not enable or start either
+service. The daemons are enabled explicitly during deployment:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now traced.service
+sudo systemctl enable --now traced-probes.service
+systemctl --no-pager --full status traced.service traced-probes.service
+perfetto --query
+```
+
+After starting the broker, wait for an active service and the consumer
+socket. After starting probes, wait for an active service and confirm
+`linux.ftrace` registration through `perfetto --query`.
+
+A clean restart stops `traced-probes.service` first and then
+`traced.service`. It starts the broker first, waits for readiness, starts
+probes, and confirms both a re-registered `linux.ftrace` producer and zero
+active tracing sessions. Both services use the restart policy in their
+packaged units; restart tests wait for readiness instead of assuming that
+systemd restart completion means socket or producer readiness.
+
+### 7.4 Maintainer Scripts
+
+Maintainer scripts are idempotent, use `#DEBHELPER#`, and handle the defined
+Debian invocation arguments without starting tracing unexpectedly.
+
+- `postinst` performs no direct service start. The debhelper-generated systemd
+  snippets reload unit state and register the units while preserving the
+  disabled and inactive installation state.
+- `prerm` handles `remove`, `upgrade`, and `deconfigure`. When systemd is
+  running and `traced.service` is active, it creates the
+  `/run/perfetto/draining` marker, queries the active-session count, waits at
+  most 10 seconds when sessions are active, then stops
+  `traced-probes.service` before `traced.service`.
+- `postrm` removes the `perfetto` group only for purge, using a best-effort
+  system-group removal. It performs no group removal for ordinary package
+  removal.
+- Neither maintainer scripts nor package removal deletes operator-owned trace
+  artifacts.
+
+The drain marker asks external capture automation not to begin a new session
+and gives active sessions a bounded opportunity to finish before the services
+stop. Upgrade and rollback qualification remain outside this project even
+though the packaged scripts retain defined removal and upgrade arguments.
+
+### 7.5 Tracefs And Kernel Prerequisites
+
+Installed-package validation runs on Ubuntu 22.04 amd64 and arm64 targets
+whose systemd accepts every packaged unit directive. The host validation
+checks:
+
+```bash
+uname -m
+uname -r
+mountpoint /sys/kernel/tracing
+test "$(findmnt -n -o FSTYPE /sys/kernel/tracing)" = tracefs
+test -r /sys/kernel/tracing/available_events
+grep -qx 'sched:sched_switch' /sys/kernel/tracing/available_events
+test -r /proc/sys/kernel/perf_event_paranoid
+test "$(cat /proc/sys/kernel/perf_event_paranoid)" = 2
+```
+
+The `perf_event_paranoid=2` value is an acceptance-environment prerequisite,
+not a package-installed kernel policy. Installation and tests must not lower
+or otherwise rewrite it. Additional events are discovered from
+`available_events`; only `sched/sched_switch` is required by the acceptance
+capture. The target must deny ordinary-user tracefs access while allowing the
+root probes service to write the required sources.
+
+### 7.6 Ubuntu Release Compatibility
+
+| Release | Typical GA kernel | Compatibility rule |
+| --- | --- | --- |
+| Ubuntu 22.04 LTS | 5.15 series | Use the common Perfetto service and SDK contract; discover ftrace and optional PMU events at runtime. Use only systemd directives available in Jammy |
+| Ubuntu 24.04 LTS | 6.8 series | Deferred and not part of current acceptance |
+
+The service and SDK contracts are defined for Ubuntu 22.04 only. Ubuntu 24.04
+adoption requires a separate compatibility and acceptance change.
+
+## 8. Build And Release Flow
+
+### 8.1 Canonical Source First
 
 One source package set is generated first from the pinned upstream archive and
 the repository Debian packaging tree. Its `.dsc`, `.orig.tar.gz`, and
@@ -203,7 +535,7 @@ the repository Debian packaging tree. Its `.dsc`, `.orig.tar.gz`, and
 Later architecture builds consume that exact source-package set. They must not
 independently regenerate an unverified source tree.
 
-### 7.2 Native amd64 Build
+### 8.2 Native amd64 Build
 
 The amd64 binary package is built from a clean extraction of the canonical
 `.dsc` using:
@@ -220,7 +552,7 @@ The result is:
 - `perfetto-dev_57.2-1_amd64.deb`
 - corresponding `.buildinfo` and `.changes` files
 
-### 7.3 Cross arm64 Build
+### 8.3 Cross arm64 Build
 
 The arm64 package is cross-built on Ubuntu 22.04 amd64 from the same canonical
 source-package set:
@@ -244,12 +576,12 @@ The result must contain only architecture-correct arm64 binaries and
 `libperfetto_sdk.a` files. Native arm64 source-package buildability is not
 claimed by this design.
 
-## 8. Installed Package Validation
+## 9. Installed Package Validation
 
 Validation uses the exact `.deb` files built from the canonical source package
 in the same run.
 
-### 8.1 Static Package Checks
+### 9.1 Static Package Checks
 
 Before installation, verify:
 
@@ -259,25 +591,34 @@ Before installation, verify:
 - package architecture metadata;
 - dynamic and static dependency closure;
 - no foreign-architecture binaries;
+- the exact packaged unit and sysusers contracts in Section 7;
 - `lintian` errors or unexplained exceptions;
 - `systemd-analyze verify` for both units;
 - expected packaged tool versions.
 
-### 8.2 Install, Service, And Socket Smoke
+### 9.2 Install, Service, And Socket Smoke
 
 Install the exact runtime and development packages on a clean Ubuntu 22.04
 environment, then verify:
 
 - both units are inactive and disabled immediately after installation;
 - explicit enablement makes both units active;
+- a clean stop and start preserves the probes-before-broker and
+  broker-before-probes order;
+- `traced.service` uses `DynamicUser=yes` and `traced-probes.service` uses
+  the root identity;
+- the packaged hardening properties and both units' restart policy are
+  active;
 - `perfetto --query` reports `linux.ftrace` and zero active sessions;
 - consumer and producer socket paths, modes, ownership, and access behavior
   match this design;
 - an unprivileged producer can connect, while an unauthorized user cannot use
   the consumer control path;
-- tracefs remains accessible to probes and is not exposed to ordinary users.
+- tracefs remains accessible to probes and is not exposed to ordinary users;
+  and
+- `perf_event_paranoid` remains `2` throughout the check.
 
-### 8.3 System Trace Smoke
+### 9.3 System Trace Smoke
 
 Run one reviewed, bounded capture using the installed `perfetto` command and
 the packaged services. The config selects only a small ftrace set centered on
@@ -296,13 +637,13 @@ The analysis tool is the `v57.2` amd64 Trace Processor dependency on the test
 workstation. It is supporting analysis tooling, not part of the delivered
 Debian package.
 
-### 8.4 SDK Smoke
+### 9.4 SDK Smoke
 
 On each supported architecture:
 
 1. Install the exact development package.
 2. Compile the example worker using only installed pkg-config metadata and
-   headers.
+   headers, including the release-build `NDEBUG` contract.
 3. Run the worker while the installed runtime services capture TrackEvents.
 4. Verify the expected slices and counters from the resulting trace.
 5. Require zero nonzero `data_loss` statistics.
@@ -310,26 +651,28 @@ On each supported architecture:
 This validates the packaged SDK and system producer path without claiming
 upstream API completeness.
 
-### 8.5 Remove And Purge
+### 9.5 Remove And Purge
 
-After installation tests:
+After installation tests, with both services active:
 
 - remove both binary packages;
+- verify the maintainer scripts stop probes before the broker;
 - verify binaries and units are gone;
 - verify the `perfetto` group and operator-owned trace artifacts remain;
+- verify artifact paths, modes, and contents are unchanged;
 - purge package state;
 - verify the group is removed and operator-owned trace artifacts remain
   unchanged.
 
-## 9. Architecture Validation
+## 10. Architecture Validation
 
-### 9.1 amd64
+### 10.1 amd64
 
 The amd64 source build and installed-package tests execute on Ubuntu 22.04
 amd64. The binary package contains x86-64 executables and the x86_64 multiarch
 SDK path.
 
-### 9.2 arm64
+### 10.2 arm64
 
 The arm64 package is cross-built on Ubuntu 22.04 amd64 and transferred to the
 supported arm64 Ubuntu 22.04 test target. The package is installed and the
@@ -341,7 +684,7 @@ may be analyzed by the `v57.2` amd64 Trace Processor.
 
 Ubuntu 24.04 amd64 and arm64 are deferred.
 
-## 10. Evidence
+## 11. Evidence
 
 Acceptance evidence records:
 
@@ -350,8 +693,12 @@ Acceptance evidence records:
 - source-extraction and build logs;
 - build tool and dependency versions;
 - package content and Lintian reports;
+- packaged unit, sysusers, and maintainer-script contract results;
 - Ubuntu release, architecture, and kernel for installed-package tests;
-- service and socket results;
+- installed systemd identities, restart properties, hardening properties, and
+  service stop/start order;
+- socket paths, modes, ownership, and access results;
+- `perf_event_paranoid` before and after package and service checks;
 - system and SDK traces;
 - trace loss results;
 - install and purge results.
@@ -359,7 +706,7 @@ Acceptance evidence records:
 Detailed output remains in bounded logs. Accepted evidence identifies exact
 artifacts and does not preserve build caches as contract inputs.
 
-## 11. Out Of Scope
+## 12. Out Of Scope
 
 - upstream Perfetto unit and integration suites;
 - broad performance, overhead, PMU, trigger, or high-rate capture testing;

@@ -14,7 +14,7 @@ No Debian source or binary package is accepted in this step.
 ## Design Coverage
 
 - [PRD Sections 3-5](../../prd.md)
-- [Packaging design Sections 2, 4, 7, 8, and 10](../../ubuntu-perfetto-packaging-design.md)
+- [Packaging design Sections 2-3, 5, 8-9, and 11](../../ubuntu-perfetto-packaging-design.md)
 
 ## Entry Criteria
 

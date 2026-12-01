@@ -10,7 +10,7 @@ verified amd64 and arm64 binary packages produced from it.
 ## Design Coverage
 
 - [PRD Sections 4.6, 5, and 7](../../prd.md)
-- [Packaging design Sections 7 and 10](../../ubuntu-perfetto-packaging-design.md)
+- [Packaging design Sections 2, 8, and 11](../../ubuntu-perfetto-packaging-design.md)
 
 ## Entry Criteria
 

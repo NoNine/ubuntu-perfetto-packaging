@@ -47,13 +47,13 @@ retirement rather than being renumbered.
 | `SRC-002` | Clean extraction reproduces the expected source and Debian tree | Source, amd64, arm64 | `SRC-001` |
 | `PKG-001` | Runtime and development package layout and ownership are correct | amd64, arm64 | `SRC-001` |
 | `PKG-002` | Architecture, ABI, dependency, and version metadata are correct | amd64, arm64 | `SRC-001` |
-| `PKG-003` | Lintian and systemd-unit validation pass | amd64, arm64 | `PKG-001` |
-| `SVC-001` | Clean install and explicit service enablement behave correctly | amd64, arm64 | `PKG-001`, `PKG-002`, `PKG-003` |
-| `SVC-002` | Producer health, accounts, sockets, and access boundaries are correct | amd64, arm64 | `SVC-001` |
+| `PKG-003` | Lintian, exact unit contracts, and systemd-unit validation pass | amd64, arm64 | `PKG-001` |
+| `SVC-001` | Clean install, explicit enablement, and orderly restart behave correctly | amd64, arm64 | `PKG-001`, `PKG-002`, `PKG-003` |
+| `SVC-002` | Service identities, hardening, sockets, and access boundaries are correct | amd64, arm64 | `SVC-001` |
 | `CAP-001` | Installed services produce a usable scheduler capture with zero nonzero `data_loss` | amd64, arm64 | `SVC-002` |
 | `SDK-001` | A consumer builds using only installed `perfetto-dev` metadata | amd64, arm64 | `PKG-001`, `PKG-002` |
 | `SDK-002` | The packaged-SDK consumer emits expected TrackEvents into a lossless trace | amd64, arm64 | `SDK-001`, `SVC-002` |
-| `LIF-001` | Package removal preserves required groups and operator artifacts | amd64, arm64 | `SVC-001`, `CAP-001`, `SDK-002` |
+| `LIF-001` | Package removal stops services and preserves groups and operator artifacts | amd64, arm64 | `SVC-001`, `CAP-001`, `SDK-002` |
 | `LIF-002` | Purge removes package state while preserving operator artifacts | amd64, arm64 | `LIF-001` |
 | `DEL-001` | Final manifests and evidence reconcile the canonical source and both architecture packages | Delivery | All required prior cases |
 
@@ -83,6 +83,9 @@ retirement rather than being renumbered.
 design-owned paths, including package ownership and modes. It covers packaged
 daemon, CLI, private runtime library, units, identity metadata, documentation,
 SDK headers, generated protobuf schemas, static library, and package metadata.
+It also verifies that the runtime package does not ship capture configs,
+trace-output directories, conffiles, tmpfiles, or `trace_processor_shell`, and
+that the identity metadata declares exactly `g perfetto -`.
 
 `PKG-002` verifies:
 
@@ -96,6 +99,8 @@ SDK headers, generated protobuf schemas, static library, and package metadata.
 
 `PKG-003` verifies:
 
+- both units match the design-owned unit contracts, including
+  `Restart=on-failure` and `RestartSec=2s` for both services;
 - `lintian` reports no errors or unexplained exceptions;
 - both packaged units pass `systemd-analyze verify`; and
 - packaged command versions match the pinned revision.
@@ -107,19 +112,27 @@ environment and verifies:
 
 - both units are inactive and disabled immediately after installation;
 - explicit enablement succeeds;
-- `traced` and `traced-probes` become active without restart loops; and
+- `traced` and `traced-probes` become active without restart loops;
+- a clean stop and start uses the design-owned order: probes stop before the
+  broker, the broker starts before probes, and startup waits for service and
+  socket readiness;
+- `perfetto --query` reports `linux.ftrace` and zero active sessions after the
+  restart; and
 - the target remains healthy after startup.
 
 `SVC-002` verifies:
 
 - `perfetto --query` reports the packaged `linux.ftrace` producer;
 - no tracing session is active before a test session starts;
-- package-created user, group, ownership, and modes match the packaging
-  design;
+- `traced` runs as `DynamicUser=yes` and not as root;
+- `traced-probes` runs as root;
+- the packaged hardening and restart properties are active for both units;
+- package-created group, ownership, and modes match the packaging design;
 - consumer and producer socket paths, modes, ownership, and positive and
-  negative access checks pass; and
+  negative access checks pass;
 - ordinary users cannot access tracefs while the packaged privileged producer
-  can.
+  can; and
+- `/proc/sys/kernel/perf_event_paranoid` remains unchanged at `2`.
 
 ### 3.4 Capture Cases
 
@@ -137,8 +150,8 @@ must produce:
 
 `SDK-001` compiles the contract-owned example worker using only installed
 `perfetto-dev` pkg-config or CMake metadata, headers, and the packaged static
-library. The build must not reference the repository source tree or staged
-build output.
+library. The build defines `NDEBUG` to match the release static library and
+must not reference the repository source tree or staged build output.
 
 `SDK-002` runs that worker while the installed runtime services capture
 TrackEvents. The trace must contain the expected slices and counters with zero
@@ -146,18 +159,20 @@ nonzero `data_loss` rows and must be analyzable by the `v57.2` Trace Processor.
 
 ### 3.6 Lifecycle Cases
 
-`LIF-001` removes both binary packages and verifies that:
+`LIF-001` begins with both services active, then removes both binary packages
+and verifies that:
 
+- the maintainer scripts stop probes before the broker;
 - packaged binaries and units are removed;
 - package configuration state remains as designed before purge;
 - the persistent `perfetto` group remains; and
-- operator-owned trace artifacts remain unchanged.
+- operator-owned trace artifacts retain their paths, modes, and checksums.
 
 `LIF-002` purges both packages and verifies that:
 
 - remaining package configuration state is removed;
 - the `perfetto` group is removed; and
-- operator-owned trace artifacts remain unchanged.
+- operator-owned trace artifacts retain their paths, modes, and checksums.
 
 ### 3.7 Delivery Case
 
@@ -195,7 +210,11 @@ The builder is Ubuntu 22.04 amd64 with:
 The installed-validation environment is clean Ubuntu 22.04 amd64 with:
 
 - root or approved `sudo`;
-- systemd, tracefs, scheduler events, and the design-required perf policy;
+- systemd that accepts every packaged unit directive;
+- mounted `tracefs` at `/sys/kernel/tracing`;
+- a non-empty `/sys/kernel/tracing/available_events` containing
+  `sched:sched_switch`;
+- `perf_event_paranoid=2`, which remains unchanged throughout the run;
 - account and group tools, `runuser`, and `pkg-config`;
 - a native compiler for the packaged-SDK consumer; and
 - the capacity to run the bounded deterministic capture workload.
@@ -205,7 +224,11 @@ The installed-validation environment is clean Ubuntu 22.04 amd64 with:
 The target is Ubuntu 22.04 arm64 with:
 
 - root or approved `sudo`;
-- systemd, tracefs, scheduler events, and the design-required perf policy;
+- systemd that accepts every packaged unit directive;
+- mounted `tracefs` at `/sys/kernel/tracing`;
+- a non-empty `/sys/kernel/tracing/available_events` containing
+  `sched:sched_switch`;
+- `perf_event_paranoid=2`, which remains unchanged throughout the run;
 - account and group tools, `runuser`, and `pkg-config`;
 - a native arm64 compiler for the packaged-SDK consumer;
 - approved transfer and command access from the amd64 workstation; and

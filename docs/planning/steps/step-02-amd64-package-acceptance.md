@@ -11,7 +11,7 @@ packages.
 ## Design Coverage
 
 - [PRD Sections 4.2-4.6](../../prd.md)
-- [Packaging design Sections 5-8 and 9.1](../../ubuntu-perfetto-packaging-design.md)
+- [Packaging design Sections 2, 6-9, and 10.1](../../ubuntu-perfetto-packaging-design.md)
 
 ## Entry Criteria
 

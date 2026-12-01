@@ -11,7 +11,7 @@ on the supported Ubuntu 22.04 arm64 target.
 ## Design Coverage
 
 - [PRD Sections 4.2-4.6 and 5](../../prd.md)
-- [Packaging design Sections 7.3 and 9.2](../../ubuntu-perfetto-packaging-design.md)
+- [Packaging design Sections 2, 8.3, and 10.2](../../ubuntu-perfetto-packaging-design.md)
 
 ## Entry Criteria
 

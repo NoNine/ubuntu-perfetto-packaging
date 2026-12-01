@@ -12,7 +12,7 @@ architecture builds.
 ## Design Coverage
 
 - [PRD Sections 4.1 and 4.2](../../prd.md)
-- [Packaging design Sections 2-4 and 7.1](../../ubuntu-perfetto-packaging-design.md)
+- [Packaging design Sections 2-5 and 8.1](../../ubuntu-perfetto-packaging-design.md)
 
 ## Entry Criteria
 
