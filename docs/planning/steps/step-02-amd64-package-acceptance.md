@@ -1,0 +1,91 @@
+# Step 02: amd64 Package Acceptance
+
+Status: pending
+
+## Objective
+
+Build the amd64 `perfetto` and `perfetto-dev` `.deb` packages natively from
+the canonical source package, then install and smoke-test those exact binary
+packages.
+
+## Design Coverage
+
+- [PRD Sections 4.2-4.6](../../prd.md)
+- [Packaging design Sections 5-8 and 9.1](../../ubuntu-perfetto-packaging-design.md)
+
+## Entry Criteria
+
+- Step 01 is complete and the canonical source checksum inventory is
+  accepted.
+- The amd64 builder is a clean Ubuntu 22.04 environment or has explicitly
+  recorded installed-package state.
+- The test contract defines package-static, installed-integration,
+  system-trace, SDK-smoke, and purge checks.
+- Tracefs, scheduler events, and the required perf policy are available.
+
+## Work
+
+- Implement the `build --target linux-amd64` path from the Step 00 interface.
+- Extract the canonical `.dsc` into a fresh work directory and build with the
+  declared `Build-Depends`.
+- Produce `perfetto_57.2-1_amd64.deb`,
+  `perfetto-dev_57.2-1_amd64.deb`, `.buildinfo`, and `.changes`.
+- Record the source-package checksum consumed by the build and all generated
+  binary-package checksums.
+- Run package-static checks for layout, file ownership, dependencies,
+  architecture, Lintian, packaged versions, and systemd-unit syntax.
+- Install the exact `.deb` files on the amd64 validation host.
+- Verify services remain inactive and disabled after installation, then
+  explicitly enable and start them.
+- Verify service health, producer registration, account/group state, socket
+  paths and modes, and producer/consumer access boundaries.
+- Run the short scheduler capture and packaged-SDK TrackEvent smoke required
+  by the test contract. Record trace/config identities and loss statistics.
+- Remove and purge the packages and verify the design-owned retention and
+  group behavior.
+
+## Runnable Checkpoints
+
+1. **Build:** one command produces amd64 source-derived binary packages.
+2. **Static acceptance:** all package contracts pass before installation.
+3. **Installed integration:** service and socket checks pass on a clean host.
+4. **Perfetto smokes:** system and SDK traces contain expected data with zero
+   nonzero `data_loss`.
+5. **Lifecycle:** remove and purge preserve operator artifacts and remove
+   package state as designed.
+
+## Verification And Exit Criteria
+
+- Binary package architecture and all embedded ELF/static libraries are
+  amd64-only.
+- The exact `.deb` files consumed by tests match the accepted checksum
+  inventory.
+- Package contents, dependencies, units, Lintian results, and version report
+  pass the test contract.
+- Services start in order and report the expected producer sources.
+- Socket modes, ownership, and positive/negative access checks match the
+  packaging design.
+- System and SDK traces contain expected scheduler/TrackEvent evidence and
+  zero nonzero `data_loss`.
+- Remove and purge satisfy the contract without deleting operator-owned trace
+  artifacts.
+
+## Artifact Handoff
+
+Step 03 receives:
+
+- the unchanged canonical `out/debian-source/` artifact set and checksums;
+- the accepted amd64 package build entry and source-input identity;
+- amd64 package checksums and static reports;
+- installed-package, trace, SDK, loss, remove, and purge evidence.
+
+## Evidence
+
+Expected evidence is rooted under `project-state/artifacts/step-02/` and
+includes the build report, package checksums, content and Lintian reports,
+service/socket output, traces and manifests, loss statistics, lifecycle
+results, and bounded logs.
+
+## Execution Record
+
+To be recorded when this step executes.

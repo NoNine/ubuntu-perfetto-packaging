@@ -154,7 +154,8 @@ The project succeeds when:
 
 ## 8. Open Questions
 
-- The implementation plan and test-case registry will be added in later work.
+- The implementation plan now exists. The test contract and execution ledger
+  will be created during Step 00 before package behavior is accepted.
 - The old runtime-tracing project on `master` will be classified as historical
   in later work; this PRD does not prescribe whether that is done through
   documentation, tags, or branch retirement.

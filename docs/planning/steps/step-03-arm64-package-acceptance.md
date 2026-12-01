@@ -1,0 +1,94 @@
+# Step 03: arm64 Package Acceptance
+
+Status: pending
+
+## Objective
+
+Cross-build the arm64 `perfetto` and `perfetto-dev` packages from the exact
+canonical source package accepted for amd64, then install and smoke-test them
+on the supported Ubuntu 22.04 arm64 target.
+
+## Design Coverage
+
+- [PRD Sections 4.2-4.6 and 5](../../prd.md)
+- [Packaging design Sections 7.3 and 9.2](../../ubuntu-perfetto-packaging-design.md)
+
+## Entry Criteria
+
+- Step 02 is complete.
+- The canonical source-package checksums are unchanged from Step 01.
+- The amd64 builder has the recorded arm64 cross toolchain and target
+  development libraries.
+- The AD1000 target is clean or has explicitly recorded package state and is
+  reachable through the approved transport.
+- Target tracefs, scheduler events, clock state, and required policy are
+  recorded.
+
+## Work
+
+- Run the explicit cross-build dependency preflight: host-architecture
+  `Build-Depends`, required `:arm64` libraries, cross compiler tuple, and the
+  documented reason `dpkg-checkbuilddeps -a arm64` cannot be used unchanged.
+- Extract the canonical `.dsc` into a fresh work directory and execute the
+  design-owned `dpkg-buildpackage -a arm64 -d` cross-build.
+- Produce the arm64 runtime and development `.deb` files, `.buildinfo`, and
+  `.changes`.
+- Verify source-package checksums consumed by this build equal Step 01 and
+  inspect all package architecture metadata, ELF files, static libraries, and
+  dependencies for arm64 correctness.
+- Transfer the exact arm64 `.deb` files and checksum inventory to the target
+  using the approved transport.
+- Install the exact packages on the target and run the same service, socket,
+  system-trace, SDK, and purge checks used by Step 02.
+- Finalize traces on the target before transfer. Analyze returned traces with
+  the pinned amd64 Trace Processor and record architecture, OS, kernel,
+  producer, config, and loss metadata.
+- Restore or record the target package state required by the test contract.
+
+## Runnable Checkpoints
+
+1. **Cross-build preflight:** explicit dependency and compiler checks pass or
+   name the blocker.
+2. **Build:** one command produces source-derived arm64 `.deb` files.
+3. **Static acceptance:** binary packages are arm64-only and match the source
+   and package contracts.
+4. **Target integration:** the exact packages install, start, and expose the
+   expected services and sockets.
+5. **Target smokes:** system and SDK traces contain expected evidence with
+   zero nonzero `data_loss`.
+6. **Lifecycle and transfer:** purge behavior passes and all evidence is
+   returned with matching checksums.
+
+## Verification And Exit Criteria
+
+- The arm64 build consumes exactly the same source-package checksums as the
+  amd64 checkpoint.
+- The cross-build preflight and retained `-d` rationale are recorded.
+- Every executable and target library in the binary packages is arm64, with no
+  amd64 leakage.
+- Package, service, socket, tracing, SDK, and purge checks pass on AD1000.
+- Target-finalized traces transferred to amd64 retain matching checksums and
+  successfully parse with the pinned Trace Processor.
+- Loss statistics show zero nonzero `data_loss`.
+
+## Artifact Handoff
+
+Step 04 receives:
+
+- the unchanged canonical source set and checksums;
+- amd64 and arm64 package checksum inventories;
+- both architecture package-static and installed-integration evidence;
+- system/SDK trace artifacts and loss results;
+- target metadata and bounded logs;
+- explicit blockers or qualified exceptions.
+
+## Evidence
+
+Expected evidence is rooted under `project-state/artifacts/step-03/` and
+includes cross-build preflight, package reports, transfer checksums, target
+preflight, service/socket output, traces and manifests, loss statistics,
+purge results, and bounded logs.
+
+## Execution Record
+
+To be recorded when this step executes.

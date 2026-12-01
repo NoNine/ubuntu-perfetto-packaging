@@ -1,0 +1,77 @@
+# Step 01: Canonical Source Package
+
+Status: pending
+
+## Objective
+
+Create the canonical Debian source-package set from the pinned Perfetto
+archive and the new project's Debian metadata. The source package is the
+project's primary deliverable and the only source input used by both
+architecture builds.
+
+## Design Coverage
+
+- [PRD Sections 4.1 and 4.2](../../prd.md)
+- [Packaging design Sections 2-4 and 7.1](../../ubuntu-perfetto-packaging-design.md)
+
+## Entry Criteria
+
+- Step 00 is complete.
+- The test contract defines source-package integrity checks.
+- The builder records access to the pinned source and declared
+  `Build-Depends`.
+- No architecture binary package is required to generate the source package.
+
+## Work
+
+- Implement the `source` subcommand from the Step 00 interface.
+- Acquire the pinned Perfetto `v57.2` archive from the design-owned source
+  location and verify its provenance.
+- Create the pristine upstream `.orig` archive without applying source
+  patches.
+- Add the new project's Debian packaging tree and generate:
+  - `perfetto_57.2-1.dsc`;
+  - `perfetto_57.2.orig.tar.gz`;
+  - `perfetto_57.2-1.debian.tar.xz`.
+- Verify `.dsc` referenced-file checksums and source-format metadata.
+- Extract the generated `.dsc` in a clean temporary directory and confirm that
+  it reproduces the expected upstream source and Debian packaging tree.
+- Record declared `Build-Depends` and fail if packaging requires an
+  undeclared project-local tool or prior build output.
+- Publish the canonical source set under `out/debian-source/` with a source
+  report and checksum inventory.
+
+## Runnable Checkpoints
+
+1. **Source generation:** one command produces the complete source-package
+   set.
+2. **Source verification:** one command verifies filenames, checksums,
+   version, pin, source format, and referenced files.
+3. **Clean extraction:** `dpkg-source -x` succeeds outside the project build
+   tree and yields the expected `debian/` contents.
+
+## Verification And Exit Criteria
+
+- All three source-package files exist with expected names.
+- The `.dsc` checksums match the `.orig.tar.gz` and `.debian.tar.xz`.
+- Clean extraction succeeds without modifying repository files.
+- The package version and Perfetto pin match the packaging design.
+- The extracted package declares the design-owned `Build-Depends`.
+- No source patch, generated binary, or prior architecture build is hidden in
+  the source package.
+- The source checksum inventory is complete.
+
+## Artifact Handoff
+
+Step 02 receives the exact `out/debian-source/` path, source checksum
+inventory, source report, and test-contract result for Step 01.
+
+## Evidence
+
+Expected evidence is rooted under `project-state/artifacts/step-01/` and
+includes the source manifest, checksums, extraction report, package metadata,
+and bounded logs.
+
+## Execution Record
+
+To be recorded when this step executes.
