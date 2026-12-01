@@ -45,6 +45,13 @@ on the supported Ubuntu 22.04 arm64 target.
   producer, config, and loss metadata.
 - Restore or record the target package state required by the test contract.
 
+## Test Selection
+
+Run the `linux-arm64` plan from the
+[acceptance test contract](../../test-contract.md). All selected required
+cases must pass or have an explicitly authorized qualification before this
+step is accepted.
+
 ## Runnable Checkpoints
 
 1. **Cross-build preflight:** explicit dependency and compiler checks pass or

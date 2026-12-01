@@ -58,13 +58,13 @@ No Debian source or binary package is accepted in this step.
   ```
 
   and extract only the analysis tooling required by the smoke tests.
-- Create `docs/test-contract.md` with stable identifiers and prerequisites for
-  source, package, installed integration, system-trace, SDK, and purge checks.
-- Create `project-state/execution-status.md` with active step, accepted
+- Validate the current `docs/test-contract.md` against the prerequisites and
+  check families required by Steps 01-04.
+- Maintain `project-state/execution-status.md` with active step, accepted
   baseline, blockers, latest verification, next authorized action, and links
   to campaign run roots.
-- Update `AGENTS.md` with the execution-ledger and campaign-run-root evidence
-  rules introduced by this step.
+- Validate the execution-ledger, cumulative-acceptance, and
+  campaign-run-root evidence rules in `AGENTS.md`.
 - Produce a baseline manifest containing hosts, target, tools, test-contract
   revision, evidence locations, and ownership of Steps 01-04.
 
@@ -113,4 +113,7 @@ inventory.
 
 ## Execution Record
 
-To be recorded when this step executes.
+- 2026-12-01: The current acceptance test contract and repository-wide
+  project-state, acceptance, and defect-resolution rules were established.
+  Step 00 remains pending for host prerequisites, pinned analysis tooling,
+  the baseline manifest, campaign evidence, and final exit review.

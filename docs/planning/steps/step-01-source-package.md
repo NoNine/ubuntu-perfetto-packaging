@@ -41,6 +41,13 @@ architecture builds.
 - Publish the canonical source set under `out/debian-source/` with a source
   report and checksum inventory.
 
+## Test Selection
+
+Run the `source-package` plan from the
+[acceptance test contract](../../test-contract.md). All selected required
+cases must pass or have an explicitly authorized qualification before this
+step is accepted.
+
 ## Runnable Checkpoints
 
 1. **Source generation:** one command produces the complete source-package

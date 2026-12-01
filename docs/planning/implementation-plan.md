@@ -98,8 +98,18 @@ The contract must cover these check families:
 - packaged SDK consumer build and TrackEvent capture;
 - remove and purge state and operator-artifact retention.
 
-Step documents record which check families gate that step. They do not
-duplicate the test registry.
+Plan selection is fixed by step:
+
+| Step | Plan |
+|---|---|
+| 01 | `source-package` |
+| 02 | `linux-amd64` |
+| 03 | `linux-arm64` |
+| 04 | `delivery` |
+
+Step documents name their selected plan and treat its required case results as
+gates. They do not duplicate the test registry or define per-step variants of
+the cases.
 
 ## 7. Evidence Rules
 

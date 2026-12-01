@@ -44,6 +44,13 @@ packages.
 - Remove and purge the packages and verify the design-owned retention and
   group behavior.
 
+## Test Selection
+
+Run the `linux-amd64` plan from the
+[acceptance test contract](../../test-contract.md). All selected required
+cases must pass or have an explicitly authorized qualification before this
+step is accepted.
+
 ## Runnable Checkpoints
 
 1. **Build:** one command produces amd64 source-derived binary packages.

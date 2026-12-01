@@ -20,9 +20,13 @@ are outside this repository's acceptance scope.
    owns the pinned revision, source-package layout, binary-package layout,
    build mechanics, Debian-specific runtime behavior, and package-validation
    design.
-3. Documents under `docs/discussions/` are non-normative research and
+3. [`docs/test-contract.md`](docs/test-contract.md) owns the cumulative
+   acceptance suite, stable test-case identities, plans, execution
+   prerequisites, input binding, dependencies, result states, rerun behavior,
+   and evidence formats.
+4. Documents under `docs/discussions/` are non-normative research and
    discussion references. They do not override the PRD or packaging design.
-4. Source files, package metadata, generated package artifacts, installed
+5. Source files, package metadata, generated package artifacts, installed
    state, tests, and bounded runtime evidence describe current implementation
    behavior. A discrepancy must be reported rather than silently folded back
    into the intended contract.
@@ -75,6 +79,27 @@ when creating, restructuring, or revising documentation.
 - Detailed command output belongs in bounded logs. Durable summaries and
   checksum manifests may reference those logs but must not reproduce them.
 
+## Acceptance And Project State
+
+- The project has one cumulative acceptance suite. Test cases belong to that
+  suite; implementation steps select plans and gate work but do not define
+  separate per-step acceptance suites.
+- amd64 and arm64 reuse the same package, service, capture, SDK, and lifecycle
+  cases with different inputs and environments.
+- Acceptance consumes the exact source and binary packages identified in the
+  test contract and implementation plan. Tests of build helpers or other
+  project tooling do not substitute for package acceptance.
+- Treat `project-state/` as mutable resume and evidence state outside the
+  deliverable. Do not stage or commit it as part of ordinary changes; a
+  user-requested ledger snapshot is a separate explicit operation.
+- Keep accepted resume state and campaign-run-root links in
+  `project-state/execution-status.md`. Keep detailed evidence in sequence-
+  stamped campaign run roots as defined by the
+  [implementation plan](docs/planning/implementation-plan.md), never in
+  step-named artifact directories.
+- Operational logs that are not part of a campaign run belong under
+  `project-state/logs/` with stable campaign, phase, and UTC stamp names.
+
 ## Documentation Authoring
 
 - Change durable requirements in the PRD and durable packaging facts in the
@@ -87,6 +112,23 @@ when creating, restructuring, or revising documentation.
   do not treat them as direct Ubuntu deployment requirements.
 - Remove superseded normative statements from their owning document rather
   than maintaining copies in plans, comments, or reports.
+
+## Defect Resolution
+
+Repair the root cause at the layer that owns the failed contract.
+
+1. Start from bounded evidence: a failing case, log, package result, service
+   state, or trace statistic.
+2. Identify the failed contract and its owning layer before editing.
+3. Prove causality with the smallest relevant read-only inspection or
+   controlled probe.
+4. Fix the owning layer and add or update a focused regression when code,
+   packaging, or tooling changes.
+5. Verify narrowly, then broaden only when the changed contract is shared.
+
+Do not hide defects behind retries, sleeps, fallback paths, stale-state reuse,
+or weaker package policy. Broken environments are diagnostic evidence, not
+compatibility targets.
 
 ## Security
 

@@ -41,6 +41,12 @@ verified amd64 and arm64 binary packages produced from it.
 - Update the implementation plan, step statuses, and execution ledger with the
   final accepted baseline and campaign run-root references.
 
+## Test Selection
+
+Run the `delivery` plan from the
+[acceptance test contract](../../test-contract.md). `DEL-001` and the accepted
+results from Steps 01-03 are the final delivery gate.
+
 ## Runnable Checkpoints
 
 1. **Artifact reconciliation:** source and both binary package sets match their
