@@ -1,0 +1,11 @@
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${prefix}/lib/@MULTIARCH@
+includedir=${prefix}/include/perfetto
+
+Name: perfetto
+Description: Perfetto C++ SDK client library (pinned v57.2)
+Version: 57.2
+Libs: -L${libdir} -lperfetto_sdk -pthread
+Libs.private: -lz
+Cflags: -I${includedir} -fno-rtti

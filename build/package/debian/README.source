@@ -1,0 +1,17 @@
+Source provenance
+=================
+
+The canonical source package is generated from the Perfetto revision recorded
+in the repository's build/perfetto-pin.json manifest and the Debian packaging
+tree adjacent to this file. The upstream archive and source-content hashes,
+Debian package version, and source format are validated before the completed
+source set is published.
+
+No source patches are part of this package.
+
+On a builder with the declared Build-Depends installed, the source package can
+be reproduced with:
+
+  dpkg-source -x perfetto_57.2-1.dsc
+  cd perfetto-57.2
+  dpkg-buildpackage -us -uc -b

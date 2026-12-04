@@ -1,0 +1,6 @@
+debian/traced-probes.service lib/systemd/system
+debian/traced.service lib/systemd/system
+out/release/libperfetto.so usr/lib/perfetto
+out/release/perfetto usr/bin
+out/release/traced usr/sbin
+out/release/traced_probes usr/sbin

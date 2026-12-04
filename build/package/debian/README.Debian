@@ -1,0 +1,22 @@
+Perfetto for Ubuntu (pinned v57.2)
+==================================
+
+This package provides the Perfetto runtime daemons and CLI:
+
+  * /usr/sbin/traced        - unprivileged central tracing service (DynamicUser)
+  * /usr/sbin/traced_probes - privileged kernel-interface producer (root)
+  * /usr/bin/perfetto       - tracing session CLI client
+
+The systemd units are registered on install but are not enabled or started.
+Deployment explicitly runs:
+
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now traced.service
+  sudo systemctl enable --now traced-probes.service
+
+The package ships no configuration files, output directories, or tmpfiles.
+The linux.systemd_journald source is config-gated and disabled by default.
+On Ubuntu 22.04 the units are installed under /usr/lib/systemd/system.
+
+Package removal never deletes trace artifacts. Purge removes only the
+'perfetto' group declared through systemd-sysusers.

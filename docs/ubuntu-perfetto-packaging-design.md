@@ -111,18 +111,20 @@ privacy.
 
 ## 3. Pinned Baseline
 
-- Perfetto tag: `v57.2`
-- Perfetto commit:
-  `da1d152cff27890903d158fe96751de3aab883cc`
-- Perfetto release date: 2026-07-07
 - Debian package version: `57.2-1`
 - Upstream source:
   `https://github.com/google/perfetto`
 
+The normative machine-readable upstream pin is
+[`build/perfetto-pin.json`](../build/perfetto-pin.json). It owns the Perfetto
+tag, commit, release date, upstream version, archive identity, source directory,
+and source-content hashes. Changes to that manifest are packaging-design
+changes and require review against this document.
+
 The daemon, CLI, SDK headers, generated protobuf schemas, static client
-library, and package metadata come from this one revision. No source patches
-are part of the current design. A required source divergence is a design
-change and must be documented here before implementation.
+library, and package metadata come from the revision in that manifest. No
+source patches are part of the current design. A required source divergence is
+a design change and must be documented here before implementation.
 
 The protobuf trace format and SQL analysis files are portable across
 architectures. Binaries and static libraries are architecture-specific.
@@ -140,6 +142,8 @@ the project packaging tree:
 
 ```text
 debian/
+  README.Debian
+  README.source
   changelog
   control
   copyright

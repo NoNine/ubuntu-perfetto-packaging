@@ -1,6 +1,6 @@
 # Implementation Plan: Ubuntu Perfetto Debian Packaging
 
-Status: Step 00 complete; Steps 01-04 pending
+Status: Steps 00-01 complete; Steps 02-04 pending
 
 ## 1. Purpose
 
@@ -67,7 +67,7 @@ relationship.
 | Step | Work package | Milestone result | Status |
 |---|---|---|---|
 | [00](steps/step-00-implementation-baseline.md) | Implementation baseline | Builder prerequisites, analysis tooling, test contract, run-root layout, and ledger | Complete |
-| [01](steps/step-01-source-package.md) | Canonical source package | Checksummed and cleanly extractable Debian source-package set | Pending |
+| [01](steps/step-01-source-package.md) | Canonical source package | Checksummed and cleanly extractable Debian source-package set | Complete |
 | [02](steps/step-02-amd64-package-acceptance.md) | amd64 package acceptance | Native amd64 `.deb` files pass Debian integration and Perfetto smokes | Pending |
 | [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Cross-built arm64 `.deb` files pass the same checks on the target | Pending |
 | [04](steps/step-04-delivery-acceptance.md) | Delivery acceptance | Accepted source/binary package manifest and final handoff | Pending |

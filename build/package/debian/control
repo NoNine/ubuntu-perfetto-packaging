@@ -1,0 +1,44 @@
+Source: perfetto
+Section: utils
+Priority: optional
+Maintainer: Ubuntu Perfetto Tracing Maintainers <maintainers@perfetto-tracing.invalid>
+Homepage: https://perfetto.dev
+Build-Depends: debhelper-compat (= 13),
+               dpkg-dev,
+               generate-ninja,
+               libprotoc-dev,
+               ninja-build,
+               pandoc,
+               python3,
+               protobuf-compiler,
+               zlib1g-dev
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: perfetto
+Architecture: amd64 arm64
+Depends: systemd, ${misc:Depends}, ${shlibs:Depends}
+Description: Performance instrumentation and logging framework
+ Perfetto is a performance instrumentation and logging framework for POSIX
+ systems. It offers services and libraries for recording system-level and
+ app-level traces, native and Java heap profiling, and a library for
+ analyzing traces using SQL.
+ .
+ This package contains the core userspace daemons and client tools:
+  * traced: the unprivileged central tracing service. It manages shared
+    memory buffers and arbitrates between data producers and trace consumers.
+  * traced_probes: the privileged system daemon. It accesses kernel
+    interfaces such as tracefs and /proc to produce system trace data.
+  * perfetto: the command-line client used to configure, start, and stop
+    tracing sessions and save trace data.
+ .
+ The runtime package ships no configs, output directories, or tmpfiles.
+
+Package: perfetto-dev
+Architecture: amd64 arm64
+Depends: ${misc:Depends}, zlib1g-dev
+Description: Perfetto SDK headers, client library, and schemas (development)
+ This package provides the pinned Perfetto C++ SDK for instrumented
+ applications: the modular header tree and generated protobuf schemas under
+ /usr/include/perfetto, the static client library libperfetto_sdk.a, and
+ pkg-config and CMake metadata.

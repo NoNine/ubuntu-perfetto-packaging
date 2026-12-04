@@ -1,0 +1,60 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+DPKG_EXPORT_BUILDFLAGS = 1
+include /usr/share/dpkg/buildflags.mk
+
+FINAL_CFLAGS := $(filter-out -Werror=implicit-function-declaration,${CFLAGS}) ${CPPFLAGS}
+FINAL_CXXFLAGS := ${CXXFLAGS} ${CPPFLAGS}
+FINAL_LDFLAGS := ${LDFLAGS} -Wl,-rpath=/usr/lib/perfetto
+
+BUILD_DIR := out/release
+MULTIARCH := $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
+ifdef NINJA_JOBS
+NINJA_ARGS := -j$(NINJA_JOBS)
+endif
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	gn gen ${BUILD_DIR} --args="\
+	  is_debug=false \
+	  use_custom_libcxx=false \
+	  is_hermetic_clang=false \
+	  is_clang=false \
+	  skip_buildtools_check=true \
+	  enable_perfetto_integration_tests=false \
+	  enable_perfetto_unittests=false \
+	  enable_perfetto_x64_cpu_opt=false \
+	  enable_perfetto_re2=false \
+	  perfetto_use_system_protobuf=true \
+	  perfetto_use_system_zlib=true \
+	  perfetto_enable_git_rev_version_header=false \
+	  target_cpu=\"$(shell debian/get-cpu)\" \
+	  target_os=\"linux\" \
+	  extra_cflags=\"${FINAL_CFLAGS}\" \
+	  extra_cxxflags=\"${FINAL_CXXFLAGS}\" \
+	  extra_ldflags=\"${FINAL_LDFLAGS}\" \
+	  sysroot=\"/\" \
+	"
+
+override_dh_auto_build:
+	ninja -C ${BUILD_DIR} $(NINJA_ARGS) \
+	  perfetto traced traced_probes libperfetto libperfetto_client_experimental
+	sed 's|@MULTIARCH@|$(MULTIARCH)|g' debian/perfetto.pc.in > debian/perfetto.pc
+	debian/make-manpage docs/reference/perfetto-cli.md debian/perfetto.1
+	debian/make-manpage docs/reference/traced.md debian/traced.8
+	debian/make-manpage docs/reference/traced_probes.md debian/traced_probes.8
+
+override_dh_install:
+	cp -f ${BUILD_DIR}/libperfetto_client_experimental.a ${BUILD_DIR}/libperfetto_sdk.a
+	dh_install -XBUILD.gn -X.descriptor.d -X.pbzero.cc
+
+override_dh_installsystemd:
+	dh_installsysusers
+	dh_installsystemd -pperfetto traced.service --no-enable --no-start
+	dh_installsystemd -pperfetto traced-probes.service --no-enable --no-start
+
+override_dh_auto_clean:
+	rm -rf ${BUILD_DIR}

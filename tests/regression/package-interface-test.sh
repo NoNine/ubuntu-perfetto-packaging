@@ -18,6 +18,10 @@ python3 "$package" source --help >/dev/null 2>&1 ||
   check_fail "source help failed"
 python3 "$package" build --help >/dev/null 2>&1 ||
   check_fail "build help failed"
+source_help=$(python3 "$package" source --help 2>&1) ||
+  check_fail "source help was not readable"
+[[ "$source_help" == *"--no-clobber"* ]] ||
+  check_fail "source help does not document --no-clobber"
 
 set +e
 python3 "$package" source >/dev/null 2>&1
@@ -30,15 +34,6 @@ python3 "$package" build --target bad --source-dir "$work" >/dev/null 2>&1
 status=$?
 set -e
 [[ "$status" -eq 2 ]] || check_fail "invalid target returned $status, expected 2"
-
-set +e
-output=$(python3 "$package" source --out-dir "$work/source" 2>&1)
-status=$?
-set -e
-[[ "$status" -eq 3 ]] || check_fail "source stub returned $status, expected 3"
-[[ "$output" == *"implemented in Step 01"* ]] ||
-  check_fail "source stub did not identify Step 01"
-[[ ! -e "$work/source" ]] || check_fail "source stub created output"
 
 set +e
 output=$(python3 "$package" build --target linux-amd64 \

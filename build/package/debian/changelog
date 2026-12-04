@@ -1,0 +1,5 @@
+perfetto (57.2-1) unstable; urgency=medium
+
+  * Package pinned Perfetto v57.2 for Ubuntu 22.04.
+
+ -- Ubuntu Perfetto Tracing Maintainers <maintainers@perfetto-tracing.invalid>  Fri, 04 Dec 2026 00:00:00 +0000

@@ -1,0 +1,3 @@
+# The only persistent identity: the consumer group for socket ownership.
+# No static service accounts; traced uses DynamicUser.
+g perfetto -

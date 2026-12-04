@@ -1,0 +1,20 @@
+#!/bin/sh -eu
+#
+# Helper to generate a manpage from a Markdown file.
+#
+# Usage:
+#   make-manpage <src> <dst>
+
+if [ "$#" -ne 2 ]; then
+    echo "Usage: $0 <src> <dst>" >&2
+    exit 1
+fi
+
+SRC="$1"
+DST="$2"
+
+sed -e '/<?tabs>/d' \
+    -e '/<\/tabs?>/d' \
+    -e 's/!\[[^]]*\]([^)]*)//g' \
+    -e 's/\[\([^]]*\)\]([^)]*\.md[^)]*)/\1/g' \
+    "${SRC}" | pandoc -s -t man --shift-heading-level-by=-1 -o "${DST}"

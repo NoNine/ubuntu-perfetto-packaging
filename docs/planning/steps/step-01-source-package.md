@@ -1,6 +1,6 @@
 # Step 01: Canonical Source Package
 
-Status: pending
+Status: complete
 
 ## Objective
 
@@ -61,6 +61,22 @@ is accepted.
 3. **Clean extraction:** `dpkg-source -x` succeeds outside the project build
    tree and yields the expected `debian/` contents.
 
+The source-generation command is:
+
+```bash
+python3 build/package.py source --out-dir <dir> [--no-clobber]
+```
+
+The command stages and validates the complete source set before publication.
+An absent output directory is created; an existing output path must be a
+directory. Its owned inventory is the `.dsc`, `.orig.tar.gz`,
+`.debian.tar.xz`, `source-report.json`, and `CHECKSUMS.sha256`. The default
+replaces only owned regular files and preserves unrelated files.
+`--no-clobber` fails with status 1 before any change when an owned path already
+exists. Symlinks and non-regular files at owned paths are always conflicts.
+Tarballs are published before the `.dsc`; an existing `.dsc` is hidden before
+its referenced tarballs are replaced.
+
 ## Verification And Exit Criteria
 
 - All three source-package files exist with expected names.
@@ -85,4 +101,18 @@ checksums, extraction report, package metadata, and bounded logs.
 
 ## Execution Record
 
-To be recorded when this step executes.
+- 2026-12-04: Generated and accepted the canonical source package from the
+  upstream-only Perfetto pin in `build/perfetto-pin.json`. `SRC-001` and
+  `SRC-002` passed for `perfetto_57.2-1.dsc`,
+  `perfetto_57.2.orig.tar.gz`, and `perfetto_57.2-1.debian.tar.xz`.
+  Canonical SHA-256 values are:
+  - `5b6131e12bcaf6431a9f7bed1ccc76f943e41a21afefc23fce042eaeefe83910`
+    for the `.dsc`;
+  - `244a6b1284ac1f9932bf1aae93cd55db0d77aa199ede27b050e4e219a4287b74`
+    for the upstream tarball;
+  - `a9d5e49b1f6cecd0948af57b6651f7cc325818fc4f3d17ecb4dff996518d0c14`
+    for the Debian changes tarball.
+
+  Accepted campaign:
+  `0004-step-01-source-package-final-20261204T091449Z`. The source handoff is
+  `out/debian-source/`.

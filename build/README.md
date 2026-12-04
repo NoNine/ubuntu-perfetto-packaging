@@ -11,8 +11,25 @@ by the [PRD](../docs/prd.md), [packaging design](../docs/ubuntu-perfetto-packagi
 Generate the canonical source package:
 
 ```bash
-python3 build/package.py source --out-dir out/debian-source
+python3 build/package.py source --out-dir out/debian-source [--no-clobber]
 ```
+
+The source command stages and validates the complete source set before
+publishing anything. An absent output directory is created. An existing output
+path must be a directory. By default, the command replaces only its owned
+files:
+
+```text
+perfetto_<version>.dsc
+perfetto_<upstream-version>.orig.tar.gz
+perfetto_<version>.debian.tar.xz
+source-report.json
+CHECKSUMS.sha256
+```
+
+Unrelated files are preserved. `--no-clobber` fails with status 1 before any
+change when an owned file already exists. Symlinks and non-regular files at
+owned paths are conflicts in either mode.
 
 Build a target from the canonical source directory:
 
@@ -26,9 +43,13 @@ python3 build/package.py build --target linux-arm64 \
 `--source-dir` identifies the directory containing
 `perfetto_57.2-1.dsc`, not an extracted source tree.
 
-During Step 00 these commands validate their arguments but intentionally exit
-with status 3. Source generation belongs to Step 01; architecture builds belong
-to Steps 02 and 03.
+The upstream Perfetto identity is defined only by
+[`perfetto-pin.json`](perfetto-pin.json). Debian source names, versions, and
+Build-Depends are read independently from the packaging tree under
+`build/package/debian/`.
+
+The source command is implemented by Step 01. The architecture build commands
+remain intentional status-3 stubs until Steps 02 and 03.
 
 ## Output Layout
 

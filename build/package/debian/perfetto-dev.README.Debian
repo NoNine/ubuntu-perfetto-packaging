@@ -1,0 +1,28 @@
+Perfetto SDK for Ubuntu (pinned v57.2)
+======================================
+
+This package provides the Perfetto C++ SDK for instrumented applications:
+a self-contained SDK root under /usr/include/perfetto (modular headers,
+generated protobuf schemas, and the build-flags header), the static client
+library libperfetto_sdk.a, and pkg-config and CMake metadata.
+
+It is an optional package. The runtime perfetto package remains useful
+without it, and any target running instrumented applications must also
+install perfetto so the system traced service is available.
+
+With pkg-config:
+
+  pkg-config --cflags --libs perfetto
+
+With CMake:
+
+  find_package(perfetto REQUIRED)
+  target_link_libraries(my_app PRIVATE perfetto::client)
+
+The client library is Perfetto's canonical -fno-rtti release build, so
+consumers compile with -fno-rtti (carried by the metadata) and with NDEBUG
+defined (release), matching the library's release DCHECK state.
+
+The SDK connects to the host traced service through the system producer
+endpoint as an unprivileged process. Keep event names static and bounded, and
+never record secrets or unbounded user input in events.

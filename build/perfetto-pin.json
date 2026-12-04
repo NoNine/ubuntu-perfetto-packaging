@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "project": "perfetto",
+  "tag": "v57.2",
+  "upstream_version": "57.2",
+  "commit": "da1d152cff27890903d158fe96751de3aab883cc",
+  "release_date": "2026-07-07",
+  "source_url": "https://github.com/google/perfetto",
+  "archive_url": "https://codeload.github.com/google/perfetto/tar.gz/da1d152cff27890903d158fe96751de3aab883cc",
+  "archive_size": 58668853,
+  "archive_sha256": "ad2f3aa76d21bc5ed9c5f11a7806ea960dd3eadca75025ff6995eb2e765102ca",
+  "source_directory": "perfetto-57.2",
+  "spot_checks": {
+    "BUILD.gn": "6cfc86c83f23c312505ecc35ac911c375682aa52c33ca7070e1597f5b79f18dd",
+    "CHANGELOG": "044756ccb86105a4324c10268f12eb1302f86cdccece422ade9cfbd9011540f8",
+    "gn/perfetto.gni": "ad5fc540d0a60a6c44f035bb210ed99df4925e7900c330acbba71ec29f9939ff",
+    "tools/install-build-deps": "afb11eb35ea4914c51d5cfbcd6c65d0e28ef4f183297d8b8a59ac5da1e4bc2e1",
+    "include/perfetto/tracing.h": "74d73c079b0615b2750caa5f5113818543ae88b5d7a9984538ee0007a67634c5"
+  }
+}

@@ -1,0 +1,6 @@
+include/perfetto usr/include/perfetto
+out/release/gen/build_config/perfetto_build_flags.h usr/include/perfetto
+out/release/libperfetto_sdk.a usr/lib/${DEB_HOST_MULTIARCH}
+debian/perfettoConfig.cmake usr/lib/${DEB_HOST_MULTIARCH}/cmake/perfetto
+debian/perfetto.pc usr/lib/${DEB_HOST_MULTIARCH}/pkgconfig
+out/release/gen/protos/* usr/include/perfetto/protos

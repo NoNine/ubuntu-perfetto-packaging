@@ -1,0 +1,6 @@
+#!/bin/sh
+case "$(dpkg-architecture -qDEB_HOST_ARCH_CPU)" in
+  amd64) echo x64 ;;
+  arm64) echo arm64 ;;
+  *) echo "get-cpu: unsupported architecture" >&2; exit 1 ;;
+esac
