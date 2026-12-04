@@ -130,6 +130,33 @@ Do not hide defects behind retries, sleeps, fallback paths, stale-state reuse,
 or weaker package policy. Broken environments are diagnostic evidence, not
 compatibility targets.
 
+## Commands And Logs
+
+- Redirect verbose or long-running command output to a log file, capturing
+  both stdout and stderr.
+- Start each long-running build or verification once with output redirected,
+  and retain its session identifier. Make at most one bounded
+  startup/liveness check. Then wait for completion or failure instead of
+  monitoring progress. If the wait mechanism times out, resume waiting without
+  inspecting the log again unless a named phase boundary, expected completion
+  or failure marker, or a task-specific quiet-period threshold has been
+  reached. The default quiet-period threshold is five minutes.
+- Do not use fixed short-interval `tail`, `stat`, `pgrep`, or similar checks
+  merely to observe progress. When a check is justified, inspect only the
+  bounded status, log path or size, relevant `rg` markers, or a small tail.
+  Keep terminal success summaries short. User-facing commentary does not
+  require a new log or process poll.
+- Never stream verbose Docker, Jenkins, Gerrit, package-manager, build,
+  download, SSH, VM, or verification output into the conversation.
+- If the first download attempt from GitHub fails, retry through a trusted
+  mirror and verify the artifact against its pinned checksum before use.
+- Follow the campaign run-root and log scheme owned by the
+  [implementation plan](docs/planning/implementation-plan.md) and
+  [test contract](docs/test-contract.md). Acceptance logs and artifacts stay
+  in their campaign run root, not under `/tmp` or another ephemeral location.
+  Working output under `out/` is disposable and is never cited as acceptance
+  evidence.
+
 ## Security
 
 Treat traces as sensitive diagnostic artifacts. Do not expose trace files,
