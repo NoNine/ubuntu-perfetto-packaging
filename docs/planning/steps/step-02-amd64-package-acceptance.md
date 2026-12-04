@@ -1,6 +1,6 @@
 # Step 02: amd64 Package Acceptance
 
-Status: pending
+Status: complete
 
 ## Objective
 
@@ -109,4 +109,18 @@ manifests, loss statistics, lifecycle results, and bounded logs.
 
 ## Execution Record
 
-To be recorded when this step executes.
+- 2026-12-04: Built the amd64 packages at
+  `4337cc44610047dae93e135623ad381b06d25957` from the accepted canonical
+  source package in a clean build through the declared `Build-Depends`.
+  `SRC-001`, `SRC-002`, `PKG-001`, `PKG-002`, `PKG-003`, `SVC-001`,
+  `SVC-002`, `CAP-001`, `SDK-001`, `SDK-002`, `LIF-001`, and `LIF-002`
+  passed.
+- Accepted campaign:
+  `0009-step-02-amd64-head-20261204T122643Z`.
+- Accepted package SHA-256 values:
+  - `5a89b430af8b5a0cf19502521fe2c698b955ab62b7958e90fb9370aab8cf7b8a`
+    `perfetto_57.2-1_amd64.deb`;
+  - `d2beb34bda064868f42e3d8484d280cd6fd1dea6bd4e81e199f667977be0a8bd`
+    `perfetto-dev_57.2-1_amd64.deb`.
+- The system and SDK traces recorded zero nonzero `data_loss`, and
+  `LIF-002` restored the host to the purged package state.

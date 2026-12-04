@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from binary_package import BinaryPackageError, build_linux_amd64
 from source_package import SourcePackageError, generate_source
 
 
@@ -63,8 +64,21 @@ def main():
         for name, digest in sorted(inspection.canonical_hashes.items()):
             print(f"{digest}  {name}")
         return 0
+    if args.target == "linux-amd64":
+        try:
+            inspection = build_linux_amd64(
+                Path(args.source_dir),
+                command=" ".join([sys.executable, *sys.argv]),
+            )
+        except (BinaryPackageError, SourcePackageError, OSError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 1
+        print(f"binary package: pass ({inspection.target})")
+        for name, digest in sorted(inspection.artifacts.items()):
+            print(f"{digest}  {name}")
+        return 0
     print(
-        f"error: {args.target} binary-package builds are implemented in Step 02",
+        f"error: {args.target} binary-package builds are implemented in Step 03",
         file=sys.stderr,
     )
     return 3

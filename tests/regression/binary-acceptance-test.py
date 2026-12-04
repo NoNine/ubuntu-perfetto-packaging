@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Regression checks for binary-package acceptance helpers."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = ROOT / "build"
+sys.path.insert(0, str(BUILD))
+
+MODULE_PATH = ROOT / "tests" / "acceptance" / "binary-package.py"
+SPEC = importlib.util.spec_from_file_location("binary_acceptance", MODULE_PATH)
+ACCEPTANCE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = ACCEPTANCE
+SPEC.loader.exec_module(ACCEPTANCE)
+
+
+class ParsingTest(unittest.TestCase):
+    def test_environment_identity_has_required_fields(self):
+        environment = ACCEPTANCE.environment_identity()
+        self.assertTrue(
+            {
+                "os",
+                "architecture",
+                "kernel",
+                "systemd",
+                "tracefs_mount",
+                "perf_event_paranoid",
+            }.issubset(environment)
+        )
+
+    def test_checksum_manifest_round_trip(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            artifact = root / "artifact.bin"
+            artifact.write_bytes(b"input\n")
+            manifest = root / "CHECKSUMS.sha256"
+            digest = ACCEPTANCE.sha256(artifact)
+            manifest.write_text(f"{digest}  artifact.bin\n", encoding="utf-8")
+            self.assertEqual(
+                ACCEPTANCE.parse_checksums(manifest),
+                {"artifact.bin": digest},
+            )
+
+    def test_query_result_skips_trace_processor_diagnostics(self):
+        output = (
+            "column 0 = trace_kind\n"
+            "column 1 = rows\n"
+            '"trace_kind","rows"\n'
+            '"system",7\n'
+        )
+        self.assertEqual(
+            ACCEPTANCE.Runner.parse_query_result(None, output),
+            {"trace_kind": "system", "rows": "7"},
+        )
+
+    def test_bounded_output_keeps_both_ends(self):
+        text = "head\n" + ("x" * 200) + "\ntail\n"
+        result = ACCEPTANCE.bounded(text, limit=80)
+        self.assertIn("truncated", result)
+        self.assertTrue(result.startswith("head"))
+        self.assertTrue(result.endswith("tail\n"))
+
+    def test_inline_socket_probe_is_valid_python(self):
+        compile(ACCEPTANCE.SOCKET_CONNECT_CODE, "<socket-probe>", "exec")
+        self.assertNotIn("inputs", ACCEPTANCE.SOCKET_CONNECT_CODE)
+
+
+class LintianTest(unittest.TestCase):
+    def test_lintian_warning_tag_is_extracted(self):
+        runner = ACCEPTANCE.Runner.__new__(ACCEPTANCE.Runner)
+        line = "W: perfetto: initial-upload-closes-no-bugs"
+        self.assertEqual(
+            runner._lintian_tag_name(line),
+            "initial-upload-closes-no-bugs",
+        )
+
+    def test_unexpected_warning_is_not_allowed(self):
+        self.assertNotIn(
+            "unexpected-warning",
+            ACCEPTANCE.LINTIAN_WARNING_EXCEPTIONS,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

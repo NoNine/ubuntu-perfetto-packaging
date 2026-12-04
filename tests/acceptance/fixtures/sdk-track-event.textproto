@@ -1,0 +1,18 @@
+buffers {
+  size_kb: 4096
+  fill_policy: RING_BUFFER
+}
+
+data_sources {
+  config {
+    name: "track_event"
+    target_buffer: 0
+    track_event_config {
+      disabled_categories: "*"
+      enabled_categories: "sdk_smoke"
+    }
+  }
+}
+
+duration_ms: 5000
+flush_period_ms: 100
