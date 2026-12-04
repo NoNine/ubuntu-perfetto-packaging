@@ -66,13 +66,13 @@ The arm64 command remains an intentional status-3 stub until Step 03.
 
 ## Package Acceptance
 
-`tests/acceptance/binary-package.py` executes the binary-package cases selected
+`tests/acceptance/run_binary_package.py` executes the binary-package cases selected
 by a step. It stages the exact package artifacts under a campaign run root,
 records input and environment manifests, writes one result and bounded log per
 case, and produces `EVIDENCE-CHECKSUMS.sha256`.
 
 ```bash
-python3 tests/acceptance/binary-package.py \
+python3 tests/acceptance/run_binary_package.py \
   --target amd64 \
   --source-dir out/debian-source \
   --package-dir out/linux-amd64/debian/dist \

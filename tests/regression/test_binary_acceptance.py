@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build"
 sys.path.insert(0, str(BUILD))
 
-MODULE_PATH = ROOT / "tests" / "acceptance" / "binary-package.py"
+MODULE_PATH = ROOT / "tests" / "acceptance" / "run_binary_package.py"
 SPEC = importlib.util.spec_from_file_location("binary_acceptance", MODULE_PATH)
 ACCEPTANCE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = ACCEPTANCE
