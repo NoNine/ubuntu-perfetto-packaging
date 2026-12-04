@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,13 +34,32 @@ OWNED = (
 )
 
 
-def inspection() -> SOURCE.SourceInspection:
+def inspection(
+    canonical_hashes: dict[str, str] | None = None,
+) -> SOURCE.SourceInspection:
     return SOURCE.SourceInspection(
         source="perfetto",
         version="57.2-1",
         build_depends="debhelper-compat (= 13)",
-        canonical_hashes={},
+        canonical_hashes=canonical_hashes or {},
         debian_inventory={},
+    )
+
+
+def pin() -> SOURCE.PerfettoPin:
+    return SOURCE.PerfettoPin(
+        schema_version=1,
+        project="perfetto",
+        tag="v57.2",
+        upstream_version="57.2",
+        commit="1" * 40,
+        release_date="2025-01-01",
+        source_url="https://example.invalid/source",
+        archive_url="https://example.invalid/archive",
+        archive_size=1,
+        archive_sha256="2" * 64,
+        source_directory="perfetto-57.2",
+        spot_checks={},
     )
 
 
@@ -80,6 +100,245 @@ class ArtifactNameTest(unittest.TestCase):
             BINARY.expected_owned_names(inspection()),
             OWNED,
         )
+
+    def test_arm64_names_use_the_same_layout(self):
+        self.assertEqual(
+            BINARY.expected_artifact_names(inspection(), "arm64"),
+            (
+                "perfetto_57.2-1_arm64.deb",
+                "perfetto-dev_57.2-1_arm64.deb",
+                "perfetto_57.2-1_arm64.buildinfo",
+                "perfetto_57.2-1_arm64.changes",
+            ),
+        )
+
+
+class BuildPathTest(unittest.TestCase):
+    def test_targets_use_distinct_build_directories(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            amd64_out = root / "out" / "linux-amd64" / "debian" / "dist"
+            arm64_out = root / "out" / "linux-arm64" / "debian" / "dist"
+            self.assertEqual(
+                BINARY.binary_build_dir("linux-amd64", amd64_out),
+                amd64_out.parent / "build",
+            )
+            self.assertEqual(
+                BINARY.binary_build_dir("linux-arm64", arm64_out),
+                arm64_out.parent / "build",
+            )
+            self.assertNotEqual(
+                BINARY.binary_build_dir("linux-amd64", amd64_out),
+                BINARY.binary_build_dir("linux-arm64", arm64_out),
+            )
+
+    def test_unknown_target_is_rejected(self):
+        with self.assertRaisesRegex(
+            BINARY.BinaryPackageError,
+            "unsupported binary target",
+        ):
+            BINARY.binary_build_dir("linux-riscv64")
+
+
+class BuildWorkspaceTest(unittest.TestCase):
+    def test_matching_marker_reuses_extracted_tree(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            build_dir = root / "build"
+            source_tree = build_dir / "perfetto-57.2"
+            source_tree.mkdir(parents=True)
+            source = inspection(
+                {
+                    "perfetto_57.2-1.dsc": "1" * 64,
+                    "perfetto_57.2.orig.tar.gz": "2" * 64,
+                    "perfetto_57.2-1.debian.tar.xz": "3" * 64,
+                }
+            )
+            (build_dir / BINARY.SOURCE_MARKER_NAME).write_text(
+                BINARY.source_marker_text(source),
+                encoding="utf-8",
+            )
+            with mock.patch.object(BINARY, "_validate_source_tree") as validate:
+                selected, mode = BINARY._prepare_build_workspace(
+                    build_dir,
+                    root / "source",
+                    pin(),
+                    source,
+                    clean=False,
+                )
+            self.assertEqual(selected, source_tree)
+            self.assertEqual(mode, "incremental")
+            validate.assert_called_once_with(source_tree, source)
+
+    def test_marker_mismatch_resets_cache(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            build_dir = root / "build"
+            build_dir.mkdir()
+            (build_dir / "old-state").write_text("stale\n", encoding="utf-8")
+            (build_dir / BINARY.SOURCE_MARKER_NAME).write_text(
+                "old marker\n",
+                encoding="utf-8",
+            )
+            source = inspection({"perfetto_57.2-1.dsc": "1" * 64})
+
+            def extract(
+                source_dir: Path,
+                work_root: Path,
+                source_pin: SOURCE.PerfettoPin,
+                source_inspection: SOURCE.SourceInspection,
+            ) -> Path:
+                del source_dir, source_pin, source_inspection
+                source_tree = work_root / "perfetto-57.2"
+                source_tree.mkdir()
+                return source_tree
+
+            with (
+                mock.patch.object(BINARY, "_extract_source", side_effect=extract),
+                mock.patch.object(BINARY, "_validate_source_tree"),
+            ):
+                selected, mode = BINARY._prepare_build_workspace(
+                    build_dir,
+                    root / "source",
+                    pin(),
+                    source,
+                    clean=False,
+                )
+            self.assertEqual(selected, build_dir / "perfetto-57.2")
+            self.assertEqual(mode, "clean")
+            self.assertFalse((build_dir / "old-state").exists())
+            self.assertEqual(
+                (build_dir / BINARY.SOURCE_MARKER_NAME).read_text(encoding="utf-8"),
+                BINARY.source_marker_text(source),
+            )
+
+    def test_clean_request_resets_matching_cache(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            build_dir = root / "build"
+            source_tree = build_dir / "perfetto-57.2"
+            source_tree.mkdir(parents=True)
+            source = inspection({"perfetto_57.2-1.dsc": "1" * 64})
+            (build_dir / BINARY.SOURCE_MARKER_NAME).write_text(
+                BINARY.source_marker_text(source),
+                encoding="utf-8",
+            )
+
+            def extract(
+                source_dir: Path,
+                work_root: Path,
+                source_pin: SOURCE.PerfettoPin,
+                source_inspection: SOURCE.SourceInspection,
+            ) -> Path:
+                del source_dir, source_pin, source_inspection
+                replacement = work_root / "perfetto-57.2"
+                replacement.mkdir()
+                return replacement
+
+            with (
+                mock.patch.object(BINARY, "_extract_source", side_effect=extract),
+                mock.patch.object(BINARY, "_validate_source_tree"),
+            ):
+                _, mode = BINARY._prepare_build_workspace(
+                    build_dir,
+                    root / "source",
+                    pin(),
+                    source,
+                    clean=True,
+                )
+            self.assertEqual(mode, "clean")
+
+    def test_build_path_must_be_directory_and_not_symlink(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            file_path = root / "build"
+            file_path.write_text("not a directory\n", encoding="utf-8")
+            with self.assertRaisesRegex(
+                BINARY.BinaryPackageError,
+                "not a directory",
+            ):
+                BINARY._prepare_build_workspace(
+                    file_path,
+                    root / "source",
+                    pin(),
+                    inspection(),
+                    clean=False,
+                )
+
+            file_path.unlink()
+            target = root / "target"
+            target.mkdir()
+            file_path.symlink_to(target, target_is_directory=True)
+            with self.assertRaisesRegex(
+                BINARY.BinaryPackageError,
+                "not a directory",
+            ):
+                BINARY._prepare_build_workspace(
+                    file_path,
+                    root / "source",
+                    pin(),
+                    inspection(),
+                    clean=False,
+                )
+
+    def test_previous_outputs_are_removed_before_build(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            expected = (*DEBS, BUILDINFO, CHANGES)
+            for name in expected:
+                (root / name).write_text(name + "\n", encoding="utf-8")
+            BINARY._remove_previous_build_artifacts(root, expected)
+            self.assertFalse(any((root / name).exists() for name in expected))
+
+    def test_build_mode_selects_expected_command(self):
+        self.assertEqual(
+            BINARY._buildpackage_command("clean"),
+            ["dpkg-buildpackage", "-us", "-uc", "-b"],
+        )
+        self.assertEqual(
+            BINARY._buildpackage_command("incremental"),
+            ["dpkg-buildpackage", "-nc", "-us", "-uc", "-b"],
+        )
+        with self.assertRaisesRegex(
+            BINARY.BinaryPackageError,
+            "unsupported build mode",
+        ):
+            BINARY._buildpackage_command("unknown")
+
+
+class BuildReportTest(unittest.TestCase):
+    def test_report_records_target_and_build_mode(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            source_dir = root / "source"
+            source_dir.mkdir()
+            dsc = source_dir / "perfetto_57.2-1.dsc"
+            dsc.write_text("dsc\n", encoding="utf-8")
+            pin_path = root / "pin.json"
+            pin_path.write_text("pin\n", encoding="utf-8")
+            artifact = root / "artifact.deb"
+            artifact.write_text("artifact\n", encoding="utf-8")
+            source = inspection({dsc.name: SOURCE.sha256_file(dsc)})
+            with (
+                mock.patch.object(BINARY, "_package_version", return_value="1"),
+                mock.patch.object(BINARY, "_tool_version", return_value="tool"),
+                mock.patch.object(BINARY, "_buildflags", return_value={}),
+                mock.patch.object(BINARY, "_os_release", return_value="test-os"),
+            ):
+                report = BINARY._build_report(
+                    target="linux-arm64",
+                    build_mode="incremental",
+                    inspection=source,
+                    source_dir=source_dir,
+                    pin=pin(),
+                    pin_path=pin_path,
+                    artifacts={artifact.name: artifact},
+                    package_fields={},
+                    command="build",
+                    deb_build_options="noautodbgsym",
+                )
+            self.assertEqual(report["target"], "linux-arm64")
+            self.assertEqual(report["build_mode"], "incremental")
 
 
 class PublicationTest(unittest.TestCase):

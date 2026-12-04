@@ -539,10 +539,26 @@ the repository Debian packaging tree. Its `.dsc`, `.orig.tar.gz`, and
 Later architecture builds consume that exact source-package set. They must not
 independently regenerate an unverified source tree.
 
+Both binary targets use a persistent, builder-owned workspace at
+`out/<target>/debian/build/`. The workspace contains the extracted source tree,
+the GN/Ninja build state, and a `source.sha256` marker covering the canonical
+`.dsc`, `.orig.tar.gz`, and `.debian.tar.xz`.
+
+The builder reuses the workspace only when the marker matches the canonical
+source hashes and the extracted package metadata still validates. A reused
+workspace invokes `dpkg-buildpackage` with `-nc`; a missing, mismatched, or
+invalid workspace, or an explicit `--clean`, discards only that target's
+workspace, extracts the canonical source afresh, and performs a clean build.
+Toolchain or dependency changes require an explicit clean build. Every build
+removes the previous expected package outputs before compilation and publishes
+only the newly validated package set to
+`out/<target>/debian/dist/`. Build workspaces are disposable and are not
+acceptance evidence.
+
 ### 8.2 Native amd64 Build
 
-The amd64 binary package is built from a clean extraction of the canonical
-`.dsc` using:
+The amd64 binary package is built from an extraction of the canonical `.dsc`.
+The initial workspace population and each clean build use:
 
 ```bash
 dpkg-source -x perfetto_57.2-1.dsc

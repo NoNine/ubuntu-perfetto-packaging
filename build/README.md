@@ -35,9 +35,9 @@ Build a target from the canonical source directory:
 
 ```bash
 python3 build/package.py build --target linux-amd64 \
-  --source-dir out/debian-source
+  --source-dir out/debian-source [--clean]
 python3 build/package.py build --target linux-arm64 \
-  --source-dir out/debian-source
+  --source-dir out/debian-source [--clean]
 ```
 
 `--source-dir` identifies the directory containing
@@ -48,12 +48,19 @@ The upstream Perfetto identity is defined only by
 Build-Depends are read independently from the packaging tree under
 `build/package/debian/`.
 
-The amd64 build command is implemented. It verifies the canonical source
-inventory, extracts the `.dsc` into a fresh temporary directory, checks the
-declared Build-Depends, and runs `dpkg-buildpackage -us -uc -b` natively. The
-complete output set is staged and validated before publication; a failed build
-does not replace the previous owned output files. Auto-generated debug-symbol
-packages are disabled because they are not part of the binary deliverable.
+The amd64 build command is implemented. Each target uses a persistent workspace
+under `out/<target>/debian/build/` containing the extracted source tree,
+GN/Ninja state, and a `source.sha256` marker. A matching marker reuses the
+workspace with `dpkg-buildpackage -nc -us -uc -b`; a missing or mismatched
+marker, invalid extracted metadata, or `--clean` performs a clean extraction
+and build. Toolchain or dependency changes require `--clean`.
+
+The build checks the declared Build-Depends, removes previous expected package
+outputs, and stages and validates the complete result before publication. A
+failed build does not replace the previous owned output files.
+`build-report.json` records the selected clean or incremental build mode.
+Auto-generated debug-symbol packages are disabled because they are not part of
+the binary deliverable.
 
 The arm64 command remains an intentional status-3 stub until Step 03.
 
@@ -80,10 +87,14 @@ produce `SRC-001` and `SRC-002` results in the same run root.
 
 ```text
 out/debian-source/                 canonical .dsc and referenced files
+out/linux-amd64/debian/build/      persistent amd64 source and GN/Ninja cache
 out/linux-amd64/debian/dist/       amd64 packages, changes, buildinfo, report
+out/linux-arm64/debian/build/      persistent arm64 source and GN/Ninja cache
 out/linux-arm64/debian/dist/       cross-built arm64 binary-package outputs
 out/tooling/perfetto-v57.2/        v57.2 host-side analysis dependency
 ```
 
-`out/` contains disposable working artifacts. Acceptance evidence belongs under
-the sequence-stamped campaign roots defined by the implementation plan.
+`out/` contains disposable working artifacts. The target build directories are
+builder-owned caches and may be removed safely with `--clean`; no build
+directory content is acceptance evidence. Acceptance evidence belongs under the
+sequence-stamped campaign roots defined by the implementation plan.

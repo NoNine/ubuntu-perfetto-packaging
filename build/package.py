@@ -45,6 +45,11 @@ def build_parser():
         required=True,
         help="directory containing the canonical .dsc source-package set",
     )
+    build.add_argument(
+        "--clean",
+        action="store_true",
+        help="discard the target build cache and perform a clean build",
+    )
     return parser
 
 
@@ -69,6 +74,7 @@ def main():
             inspection = build_linux_amd64(
                 Path(args.source_dir),
                 command=" ".join([sys.executable, *sys.argv]),
+                clean=args.clean,
             )
         except (BinaryPackageError, SourcePackageError, OSError) as error:
             print(f"error: {error}", file=sys.stderr)

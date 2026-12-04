@@ -26,8 +26,10 @@ packages.
 ## Work
 
 - Implement the `build --target linux-amd64` path from the Step 00 interface.
-- Extract the canonical `.dsc` into a fresh work directory and build with the
-  declared `Build-Depends`.
+- Use the persistent `out/linux-amd64/debian/build/` workspace, reusing its
+  canonical-source extraction incrementally when `source.sha256` matches and
+  rebuilding cleanly when it does not or `--clean` is requested.
+- Build with the declared `Build-Depends`.
 - Produce `perfetto_57.2-1_amd64.deb`,
   `perfetto-dev_57.2-1_amd64.deb`, `.buildinfo`, and `.changes`.
 - Record the source-package checksum consumed by the build and all generated

@@ -31,9 +31,18 @@ from source_package import (
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUTPUT_DIR = ROOT / "out" / "linux-amd64" / "debian" / "dist"
+TARGET_ARCHITECTURES = {
+    "linux-amd64": "amd64",
+    "linux-arm64": "arm64",
+}
+DEFAULT_OUTPUT_DIRS = {
+    target: ROOT / "out" / target / "debian" / "dist"
+    for target in TARGET_ARCHITECTURES
+}
+DEFAULT_OUTPUT_DIR = DEFAULT_OUTPUT_DIRS["linux-amd64"]
 BUILD_REPORT_NAME = "build-report.json"
 CHECKSUMS_NAME = "CHECKSUMS.sha256"
+SOURCE_MARKER_NAME = "source.sha256"
 REPORT_SCHEMA_VERSION = 1
 
 
@@ -60,12 +69,13 @@ def _utc_now() -> str:
 
 def expected_artifact_names(
     inspection: SourceInspection,
+    architecture: str = "amd64",
 ) -> tuple[str, str, str, str]:
     version = inspection.version.split(":", 1)[-1]
-    base = f"{inspection.source}_{version}_amd64"
+    base = f"{inspection.source}_{version}_{architecture}"
     return (
-        f"{inspection.source}_{version}_amd64.deb",
-        f"{inspection.source}-dev_{version}_amd64.deb",
+        f"{inspection.source}_{version}_{architecture}.deb",
+        f"{inspection.source}-dev_{version}_{architecture}.deb",
         f"{base}.buildinfo",
         f"{base}.changes",
     )
@@ -73,12 +83,46 @@ def expected_artifact_names(
 
 def expected_owned_names(
     inspection: SourceInspection,
+    architecture: str = "amd64",
 ) -> tuple[str, ...]:
     return (
-        *expected_artifact_names(inspection),
+        *expected_artifact_names(inspection, architecture),
         BUILD_REPORT_NAME,
         CHECKSUMS_NAME,
     )
+
+
+def target_architecture(target: str) -> str:
+    try:
+        return TARGET_ARCHITECTURES[target]
+    except KeyError as error:
+        raise BinaryPackageError(f"unsupported binary target: {target}") from error
+
+
+def binary_build_dir(target: str, out_dir: Path | None = None) -> Path:
+    target_architecture(target)
+    output = out_dir if out_dir is not None else DEFAULT_OUTPUT_DIRS[target]
+    return output.resolve().parent / "build"
+
+
+def source_marker_text(inspection: SourceInspection) -> str:
+    return "".join(
+        f"{digest}  {name}\n"
+        for name, digest in sorted(inspection.canonical_hashes.items())
+    )
+
+
+def _source_marker_matches(
+    build_dir: Path,
+    inspection: SourceInspection,
+) -> bool:
+    marker = build_dir / SOURCE_MARKER_NAME
+    if not marker.is_file() or marker.is_symlink():
+        return False
+    try:
+        return marker.read_text(encoding="utf-8") == source_marker_text(inspection)
+    except OSError:
+        return False
 
 
 def _package_version(name: str) -> str:
@@ -166,19 +210,12 @@ def _validate_deb_metadata(
     }
 
 
-def _extract_and_validate_source(
+def _extract_source(
     source_dir: Path,
     work_root: Path,
     pin: PerfettoPin,
-    packaging_dir: Path,
-    pin_path: Path,
-) -> tuple[SourceInspection, Path]:
-    inspection = inspect_source_set(
-        source_dir,
-        pin,
-        packaging_dir,
-        pin_path,
-    )
+    inspection: SourceInspection,
+) -> Path:
     dsc_name = next(
         name for name in inspection.canonical_hashes if name.endswith(".dsc")
     )
@@ -188,7 +225,14 @@ def _extract_and_validate_source(
         cwd=work_root,
         timeout=600,
     )
-    if not (source_tree / "debian").is_dir():
+    return source_tree
+
+
+def _validate_source_tree(
+    source_tree: Path,
+    inspection: SourceInspection,
+) -> None:
+    if source_tree.is_symlink() or not (source_tree / "debian").is_dir():
         raise BinaryPackageError(
             "canonical source extraction did not produce a debian/ tree"
         )
@@ -218,7 +262,85 @@ def _extract_and_validate_source(
         raise BinaryPackageError(
             "extracted Debian version does not match source package"
         )
-    return inspection, source_tree
+
+
+def _write_source_marker(
+    build_dir: Path,
+    inspection: SourceInspection,
+) -> None:
+    marker = build_dir / SOURCE_MARKER_NAME
+    temporary = build_dir / f".{SOURCE_MARKER_NAME}.tmp"
+    temporary.write_text(source_marker_text(inspection), encoding="utf-8")
+    os.replace(temporary, marker)
+
+
+def _reset_build_dir(build_dir: Path) -> None:
+    if os.path.lexists(build_dir):
+        if not stat.S_ISDIR(build_dir.lstat().st_mode):
+            raise BinaryPackageError(
+                f"build path exists but is not a directory: {build_dir}"
+            )
+        shutil.rmtree(build_dir)
+    build_dir.mkdir(parents=True)
+
+
+def _prepare_build_workspace(
+    build_dir: Path,
+    source_dir: Path,
+    pin: PerfettoPin,
+    inspection: SourceInspection,
+    *,
+    clean: bool,
+) -> tuple[Path, str]:
+    build_dir = build_dir.absolute()
+    if os.path.lexists(build_dir) and not stat.S_ISDIR(
+        build_dir.lstat().st_mode
+    ):
+        raise BinaryPackageError(
+            f"build path exists but is not a directory: {build_dir}"
+        )
+
+    source_tree = build_dir / f"{inspection.source}-{pin.upstream_version}"
+    if (
+        not clean
+        and build_dir.is_dir()
+        and _source_marker_matches(build_dir, inspection)
+    ):
+        try:
+            _validate_source_tree(source_tree, inspection)
+        except (BinaryPackageError, SourcePackageError, OSError):
+            pass
+        else:
+            return source_tree, "incremental"
+
+    _reset_build_dir(build_dir)
+    source_tree = _extract_source(source_dir, build_dir, pin, inspection)
+    _validate_source_tree(source_tree, inspection)
+    _write_source_marker(build_dir, inspection)
+    return source_tree, "clean"
+
+
+def _remove_previous_build_artifacts(
+    build_dir: Path,
+    expected_names: tuple[str, str, str, str],
+) -> None:
+    for name in expected_names:
+        path = build_dir / name
+        if not os.path.lexists(path):
+            continue
+        if not stat.S_ISREG(path.lstat().st_mode):
+            raise BinaryPackageError(
+                f"previous build artifact is not a regular file: {path}"
+            )
+        path.unlink()
+
+
+def _buildpackage_command(build_mode: str) -> list[str]:
+    if build_mode == "incremental":
+        return ["dpkg-buildpackage", "-nc", "-us", "-uc", "-b"]
+    if build_mode == "clean":
+        return ["dpkg-buildpackage", "-us", "-uc", "-b"]
+    raise BinaryPackageError(f"unsupported build mode: {build_mode}")
 
 
 def _run_build_command(
@@ -276,6 +398,8 @@ def _collect_artifacts(
 
 def _build_report(
     *,
+    target: str,
+    build_mode: str,
     inspection: SourceInspection,
     source_dir: Path,
     pin: PerfettoPin,
@@ -302,7 +426,8 @@ def _build_report(
         "schema_version": REPORT_SCHEMA_VERSION,
         "generated_at_utc": _utc_now(),
         "command": command,
-        "target": "linux-amd64",
+        "target": target,
+        "build_mode": build_mode,
         "debian": {
             "source": inspection.source,
             "version": inspection.version,
@@ -474,7 +599,10 @@ def build_linux_amd64(
     pin_path: Path = DEFAULT_PIN_PATH,
     packaging_dir: Path = DEFAULT_PACKAGING_DIR,
     command: str | None = None,
+    clean: bool = False,
 ) -> BinaryBuildInspection:
+    target = "linux-amd64"
+    architecture = target_architecture(target)
     source_dir = source_dir.resolve()
     out_dir = out_dir.resolve()
     pin_path = pin_path.resolve()
@@ -486,60 +614,71 @@ def build_linux_amd64(
     if _tool_version(["dpkg", "--print-architecture"]) != "amd64":
         raise BinaryPackageError("native build host architecture is not amd64")
     pin = PerfettoPin.load(pin_path)
-    command_text = command or "build/package.py build --target linux-amd64"
+    command_text = command or f"build/package.py build --target {target}"
+    inspection = inspect_source_set(
+        source_dir,
+        pin,
+        packaging_dir,
+        pin_path,
+    )
+    expected_names = expected_artifact_names(inspection, architecture)
+    work_root = binary_build_dir(target, out_dir)
+    source_tree, build_mode = _prepare_build_workspace(
+        work_root,
+        source_dir,
+        pin,
+        inspection,
+        clean=clean,
+    )
+    _remove_previous_build_artifacts(work_root, expected_names)
 
-    with tempfile.TemporaryDirectory(prefix="perfetto-binary-build-") as work:
-        work_root = Path(work)
-        inspection, source_tree = _extract_and_validate_source(
-            source_dir,
-            work_root,
-            pin,
-            packaging_dir,
-            pin_path,
-        )
-        expected_names = expected_artifact_names(inspection)
+    dependency_check = _run(
+        ["dpkg-checkbuilddeps"],
+        cwd=source_tree,
+        timeout=120,
+    )
+    if dependency_check.stdout.strip():
+        print(dependency_check.stdout.rstrip())
 
-        dependency_check = _run(
-            ["dpkg-checkbuilddeps"],
-            cwd=source_tree,
-            timeout=120,
-        )
-        if dependency_check.stdout.strip():
-            print(dependency_check.stdout.rstrip())
+    build_env = os.environ.copy()
+    build_options = build_env.get("DEB_BUILD_OPTIONS", "").split()
+    if "noautodbgsym" not in build_options:
+        build_options.append("noautodbgsym")
+    build_env["DEB_BUILD_OPTIONS"] = " ".join(build_options)
+    build_command = _buildpackage_command(build_mode)
+    _run_build_command(
+        build_command,
+        cwd=source_tree,
+        timeout=14400,
+        env=build_env,
+    )
+    artifacts = _collect_artifacts(work_root, expected_names)
+    deb_names = tuple(name for name in expected_names if name.endswith(".deb"))
+    package_fields = {
+        deb_names[0]: _validate_deb_metadata(
+            artifacts[deb_names[0]],
+            package=inspection.source,
+            version=inspection.version,
+            architecture=architecture,
+        ),
+        deb_names[1]: _validate_deb_metadata(
+            artifacts[deb_names[1]],
+            package=f"{inspection.source}-dev",
+            version=inspection.version,
+            architecture=architecture,
+        ),
+    }
 
-        build_env = os.environ.copy()
-        build_options = build_env.get("DEB_BUILD_OPTIONS", "").split()
-        if "noautodbgsym" not in build_options:
-            build_options.append("noautodbgsym")
-        build_env["DEB_BUILD_OPTIONS"] = " ".join(build_options)
-        _run_build_command(
-            ["dpkg-buildpackage", "-us", "-uc", "-b"],
-            cwd=source_tree,
-            timeout=14400,
-            env=build_env,
-        )
-        artifacts = _collect_artifacts(work_root, expected_names)
-        deb_names = tuple(name for name in expected_names if name.endswith(".deb"))
-        package_fields = {
-            deb_names[0]: _validate_deb_metadata(
-                artifacts[deb_names[0]],
-                package=inspection.source,
-                version=inspection.version,
-                architecture="amd64",
-            ),
-            deb_names[1]: _validate_deb_metadata(
-                artifacts[deb_names[1]],
-                package=f"{inspection.source}-dev",
-                version=inspection.version,
-                architecture="amd64",
-            ),
-        }
-
-        stage = work_root / "stage"
-        stage.mkdir()
+    with tempfile.TemporaryDirectory(
+        prefix=".perfetto-binary-stage-",
+        dir=work_root,
+    ) as stage_name:
+        stage = Path(stage_name)
         for name, source in artifacts.items():
             shutil.copy2(source, stage / name)
         report = _build_report(
+            target=target,
+            build_mode=build_mode,
             inspection=inspection,
             source_dir=source_dir,
             pin=pin,
@@ -563,12 +702,12 @@ def build_linux_amd64(
         publish_staged_set(stage, out_dir)
 
     return BinaryBuildInspection(
-        target="linux-amd64",
+        target=target,
         source=inspection.source,
         version=inspection.version,
         artifacts={
             name: sha256_file(out_dir / name)
-            for name in expected_owned_names(inspection)
+            for name in expected_owned_names(inspection, architecture)
             if not name.endswith(CHECKSUMS_NAME)
         },
     )
