@@ -28,7 +28,8 @@ BUILD_DIR = ROOT / "build"
 sys.path.insert(0, str(BUILD_DIR))
 
 import binary_package as BINARY
-import source_package as SOURCE
+import packaging_common as COMMON
+import source_model as MODEL
 
 
 FIXTURES = ROOT / "tests" / "acceptance" / "fixtures"
@@ -149,7 +150,7 @@ def utc_now() -> str:
 
 
 def sha256(path: Path) -> str:
-    return SOURCE.sha256_file(path)
+    return COMMON.sha256_file(path)
 
 
 def bounded(text: str, limit: int = 8 * 1024 * 1024) -> str:
@@ -204,7 +205,7 @@ def environment_identity() -> dict[str, object]:
 
     uname = os.uname()
     return {
-        "os": SOURCE._os_release(),
+        "os": COMMON.os_release(),
         "architecture": uname.machine,
         "kernel": uname.release,
         "systemd": command_output(["systemctl", "--version"]).splitlines()[0],
@@ -384,7 +385,7 @@ class Runner:
             for path in sorted(self.source_dir.iterdir())
             if path.is_file()
         )
-        candidates.append((SOURCE.DEFAULT_PIN_PATH, "upstream-pin"))
+        candidates.append((MODEL.DEFAULT_PIN_PATH, "upstream-pin"))
         candidates.extend(
             (path, "binary-package-input")
             for path in sorted(self.package_inputs_dir.iterdir())
@@ -590,8 +591,7 @@ class Runner:
             error_text = str(error)
         except (
             CaseFailure,
-            BINARY.BinaryPackageError,
-            SOURCE.SourcePackageError,
+            COMMON.PackagingError,
             OSError,
         ) as error:
             error_text = str(error)
@@ -621,7 +621,7 @@ class Runner:
 
     def package_control(self, deb: Path) -> dict[str, str]:
         result = self.command(["dpkg-deb", "--field", str(deb)], timeout=60)
-        return SOURCE.parse_deb822(result.output)
+        return COMMON.parse_deb822(result.output)
 
     def package_entries(self, deb: Path) -> dict[str, dict[str, object]]:
         result = self.command(

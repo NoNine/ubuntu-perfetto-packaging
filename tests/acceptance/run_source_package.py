@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import importlib.util
 import json
 import subprocess
 import sys
@@ -14,11 +13,12 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE_MODULE_PATH = ROOT / "build" / "source_package.py"
-SPEC = importlib.util.spec_from_file_location("source_package", SOURCE_MODULE_PATH)
-SOURCE = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = SOURCE
-SPEC.loader.exec_module(SOURCE)
+BUILD = ROOT / "build"
+sys.path.insert(0, str(BUILD))
+
+import packaging_common as COMMON
+import source_model as MODEL
+import source_validation as VALIDATION
 
 REQUIRED_BUILD_DEPENDS = {
     "debhelper-compat",
@@ -72,7 +72,7 @@ def utc_now() -> str:
 
 
 def sha256(path: Path) -> str:
-    return SOURCE.sha256_file(path)
+    return COMMON.sha256_file(path)
 
 
 def input_manifest(
@@ -104,7 +104,7 @@ def git_status() -> str:
         check=False,
     )
     if result.returncode != 0:
-        raise SOURCE.SourcePackageError(
+        raise COMMON.PackagingError(
             f"cannot read repository status: {result.stdout.strip()}"
         )
     return result.stdout
@@ -125,11 +125,11 @@ def run_src_001(
     source_dir: Path,
     pin_path: Path,
     packaging_dir: Path,
-) -> tuple[list[dict[str, str]], SOURCE.SourceInspection]:
+) -> tuple[list[dict[str, str]], MODEL.SourceInspection]:
     if not source_dir.is_dir():
         raise BlockedError(f"source directory not found: {source_dir}")
-    pin = SOURCE.PerfettoPin.load(pin_path)
-    inspection = SOURCE.inspect_source_set(
+    pin = MODEL.PerfettoPin.load(pin_path)
+    inspection = VALIDATION.inspect_source_set(
         source_dir,
         pin,
         packaging_dir,
@@ -154,7 +154,7 @@ def run_src_001(
     )
     missing_depends = REQUIRED_BUILD_DEPENDS - actual_depends
     if missing_depends:
-        raise SOURCE.SourcePackageError(
+        raise COMMON.PackagingError(
             f"Build-Depends missing required entries: {sorted(missing_depends)}"
         )
     assertions.append(
@@ -166,7 +166,7 @@ def run_src_001(
     )
     actual_files = set(inspection.debian_inventory)
     if actual_files != EXPECTED_DEBIAN_FILES:
-        raise SOURCE.SourcePackageError(
+        raise COMMON.PackagingError(
             "Debian packaging inventory mismatch: "
             f"missing={sorted(EXPECTED_DEBIAN_FILES - actual_files)}, "
             f"extra={sorted(actual_files - EXPECTED_DEBIAN_FILES)}"
@@ -203,20 +203,20 @@ def run_src_002(
         raise BlockedError("SRC-001 input checksums do not match current inputs")
 
     before = git_status()
-    pin = SOURCE.PerfettoPin.load(pin_path)
-    inventory = SOURCE.validate_clean_extraction(
+    pin = MODEL.PerfettoPin.load(pin_path)
+    inventory = VALIDATION.validate_clean_extraction(
         source_dir,
         pin,
         packaging_dir,
     )
     after = git_status()
     if before != after:
-        raise SOURCE.SourcePackageError(
+        raise COMMON.PackagingError(
             "clean extraction modified repository-tracked state"
         )
     actual_files = set(inventory)
     if actual_files != EXPECTED_DEBIAN_FILES:
-        raise SOURCE.SourcePackageError(
+        raise COMMON.PackagingError(
             "extracted Debian packaging inventory mismatch"
         )
     assertions = [
@@ -282,11 +282,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--case", required=True, choices=("SRC-001", "SRC-002"))
     parser.add_argument("--source-dir", required=True, type=Path)
     parser.add_argument("--run-root", required=True, type=Path)
-    parser.add_argument("--pin", type=Path, default=SOURCE.DEFAULT_PIN_PATH)
+    parser.add_argument("--pin", type=Path, default=MODEL.DEFAULT_PIN_PATH)
     parser.add_argument(
         "--packaging-dir",
         type=Path,
-        default=SOURCE.DEFAULT_PACKAGING_DIR,
+        default=MODEL.DEFAULT_PACKAGING_DIR,
     )
     args = parser.parse_args(argv)
 
@@ -327,7 +327,12 @@ def main(argv: list[str] | None = None) -> int:
         except BlockedError as error:
             status = "blocked"
             error_text = str(error)
-        except (SOURCE.SourcePackageError, OSError, ValueError, json.JSONDecodeError) as error:
+        except (
+            COMMON.PackagingError,
+            OSError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as error:
             error_text = str(error)
         except Exception as error:
             error_text = f"unexpected error: {error}"

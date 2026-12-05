@@ -5,8 +5,9 @@ import argparse
 from pathlib import Path
 import sys
 
-from binary_package import BinaryPackageError, build_linux_amd64
-from source_package import SourcePackageError, generate_source
+from binary_package import build_linux_amd64
+from packaging_common import PackagingError
+from source_package import generate_source
 
 
 def build_parser():
@@ -62,7 +63,7 @@ def main():
                 no_clobber=args.no_clobber,
                 command=" ".join([sys.executable, *sys.argv]),
             )
-        except (SourcePackageError, OSError) as error:
+        except (PackagingError, OSError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
         print("source package: pass")
@@ -76,7 +77,7 @@ def main():
                 command=" ".join([sys.executable, *sys.argv]),
                 clean=args.clean,
             )
-        except (BinaryPackageError, SourcePackageError, OSError) as error:
+        except (PackagingError, OSError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
         print(f"binary package: pass ({inspection.target})")

@@ -14,20 +14,25 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from source_package import (
+from artifact_publication import PublicationError, publish_file_set
+from artifact_publication import replace_path as _replace_path
+from packaging_common import (
+    BinaryPackageError,
+    PackagingError,
+    os_release,
+    parse_deb822,
+    run_checked,
+    sha256_file,
+    write_checksums,
+)
+from source_model import (
     DEFAULT_PACKAGING_DIR,
     DEFAULT_PIN_PATH,
     DebianMetadata,
     PerfettoPin,
     SourceInspection,
-    SourcePackageError,
-    _os_release,
-    _run,
-    _write_checksums,
-    inspect_source_set,
-    parse_deb822,
-    sha256_file,
 )
+from source_validation import inspect_source_set
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,10 +49,6 @@ BUILD_REPORT_NAME = "build-report.json"
 CHECKSUMS_NAME = "CHECKSUMS.sha256"
 SOURCE_MARKER_NAME = "source.sha256"
 REPORT_SCHEMA_VERSION = 1
-
-
-class BinaryPackageError(RuntimeError):
-    """A bounded binary-package build or publication failure."""
 
 
 @dataclass(frozen=True)
@@ -181,7 +182,7 @@ def _validate_deb_metadata(
     version: str,
     architecture: str,
 ) -> dict[str, str]:
-    result = _run(
+    result = run_checked(
         ["dpkg-deb", "--field", str(deb_path)],
         timeout=60,
     )
@@ -220,7 +221,7 @@ def _extract_source(
         name for name in inspection.canonical_hashes if name.endswith(".dsc")
     )
     source_tree = work_root / f"{inspection.source}-{pin.upstream_version}"
-    _run(
+    run_checked(
         ["dpkg-source", "-x", str(source_dir / dsc_name), str(source_tree)],
         cwd=work_root,
         timeout=600,
@@ -248,7 +249,7 @@ def _validate_source_tree(
         raise BinaryPackageError(
             "extracted Build-Depends do not match source package metadata"
         )
-    version = _run(
+    version = run_checked(
         [
             "dpkg-parsechangelog",
             "-l",
@@ -308,7 +309,7 @@ def _prepare_build_workspace(
     ):
         try:
             _validate_source_tree(source_tree, inspection)
-        except (BinaryPackageError, SourcePackageError, OSError):
+        except (PackagingError, OSError):
             pass
         else:
             return source_tree, "incremental"
@@ -452,7 +453,7 @@ def _build_report(
             },
         },
         "builder": {
-            "os": _os_release(),
+            "os": os_release(),
             "architecture": uname.machine,
             "kernel": uname.release,
             "ubuntu_architecture": _tool_version(["dpkg", "--print-architecture"]),
@@ -483,10 +484,6 @@ def _build_report(
             for name, path in sorted(artifacts.items())
         },
     }
-
-
-def _replace_path(source: Path, destination: Path) -> None:
-    os.replace(source, destination)
 
 
 def publish_staged_set(
@@ -520,76 +517,18 @@ def publish_staged_set(
         raise BinaryPackageError(
             "staged binary set must contain exactly six owned files"
         )
-
-    out_exists = os.path.lexists(out_dir)
-    if out_exists and not stat.S_ISDIR(out_dir.lstat().st_mode):
-        raise BinaryPackageError(
-            f"output path exists but is not a directory: {out_dir}"
-        )
-    for name in owned_names:
-        destination = out_dir / name
-        if os.path.lexists(destination) and not stat.S_ISREG(
-            destination.lstat().st_mode
-        ):
-            raise BinaryPackageError(
-                f"owned output path is not a regular file: {destination}"
-            )
-
-    created_output = False
-    if not out_exists:
-        out_dir.mkdir(parents=True)
-        created_output = True
-
     try:
-        with tempfile.TemporaryDirectory(
-            prefix=".perfetto-binary-publish-",
-            dir=out_dir,
-        ) as transaction_name:
-            transaction = Path(transaction_name)
-            incoming = transaction / "incoming"
-            backup = transaction / "backup"
-            incoming.mkdir()
-            backup.mkdir()
-            for name in owned_names:
-                shutil.copy2(stage / name, incoming / name)
-
-            existing_names = [
-                name for name in owned_names if os.path.lexists(out_dir / name)
-            ]
-            moved_to_backup: list[str] = []
-            published: list[str] = []
-            try:
-                for name in existing_names:
-                    replace_path(out_dir / name, backup / name)
-                    moved_to_backup.append(name)
-                for name in owned_names:
-                    replace_path(incoming / name, out_dir / name)
-                    published.append(name)
-            except Exception as error:
-                rollback_errors: list[str] = []
-                for name in reversed(published):
-                    try:
-                        (out_dir / name).unlink(missing_ok=True)
-                    except OSError as rollback_error:
-                        rollback_errors.append(str(rollback_error))
-                for name in moved_to_backup:
-                    try:
-                        replace_path(backup / name, out_dir / name)
-                    except OSError as rollback_error:
-                        rollback_errors.append(str(rollback_error))
-                detail = (
-                    f"; rollback errors: {' | '.join(rollback_errors)}"
-                    if rollback_errors
-                    else "; prior owned set restored"
-                )
-                raise BinaryPackageError(
-                    f"binary publication failed: {error}{detail}"
-                ) from error
-    except Exception:
-        if created_output:
-            shutil.rmtree(out_dir, ignore_errors=True)
-        raise
-    return owned_names
+        return publish_file_set(
+            stage,
+            out_dir,
+            owned_names=owned_names,
+            publication_order=owned_names,
+            withdrawal_order=owned_names,
+            context="binary",
+            replace=replace_path,
+        )
+    except PublicationError as error:
+        raise BinaryPackageError(str(error)) from error
 
 
 def build_linux_amd64(
@@ -632,7 +571,7 @@ def build_linux_amd64(
     )
     _remove_previous_build_artifacts(work_root, expected_names)
 
-    dependency_check = _run(
+    dependency_check = run_checked(
         ["dpkg-checkbuilddeps"],
         cwd=source_tree,
         timeout=120,
@@ -692,7 +631,7 @@ def build_linux_amd64(
             json.dumps(report, indent=2) + "\n",
             encoding="utf-8",
         )
-        _write_checksums(
+        write_checksums(
             stage / CHECKSUMS_NAME,
             {
                 name: sha256_file(path)

@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Regression checks for source-package pin and publication behavior."""
 
-import dataclasses
-import importlib.util
 import io
 import json
 import os
@@ -10,17 +8,19 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = ROOT / "build" / "source_package.py"
-SPEC = importlib.util.spec_from_file_location("source_package", MODULE_PATH)
-SOURCE = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = SOURCE
-SPEC.loader.exec_module(SOURCE)
+BUILD = ROOT / "build"
+sys.path.insert(0, str(BUILD))
+
+import packaging_common as COMMON
+import source_build as SOURCE_BUILD
+import source_input as SOURCE_INPUT
+import source_model as MODEL
+import source_package as SOURCE
 
 
 DSC = "perfetto_57.2-1.dsc"
@@ -30,8 +30,8 @@ OWNED = [
     ORIG,
     DEBIAN_TAR,
     DSC,
-    SOURCE.SOURCE_REPORT_NAME,
-    SOURCE.CHECKSUMS_NAME,
+    SOURCE_BUILD.SOURCE_REPORT_NAME,
+    SOURCE_BUILD.CHECKSUMS_NAME,
 ]
 
 
@@ -62,7 +62,7 @@ def snapshot(root: Path) -> dict[str, tuple[str, bytes]]:
 
 class PinManifestTest(unittest.TestCase):
     def test_multiline_deb822_value_has_no_leading_blank_line(self):
-        fields = SOURCE.parse_deb822(
+        fields = COMMON.parse_deb822(
             "Fields:\n"
             " first value\n"
             " second value\n"
@@ -71,7 +71,7 @@ class PinManifestTest(unittest.TestCase):
         self.assertEqual(fields["Fields"], "first value\nsecond value")
 
     def test_upstream_values_drive_manifest_and_orig_name(self):
-        data = json.loads(SOURCE.DEFAULT_PIN_PATH.read_text(encoding="utf-8"))
+        data = json.loads(MODEL.DEFAULT_PIN_PATH.read_text(encoding="utf-8"))
         data.update(
             {
                 "tag": "v99.1",
@@ -84,46 +84,46 @@ class PinManifestTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             pin_path = Path(work) / "pin.json"
             pin_path.write_text(json.dumps(data), encoding="utf-8")
-            pin = SOURCE.PerfettoPin.load(pin_path)
-        metadata = SOURCE.DebianMetadata(
+            pin = MODEL.PerfettoPin.load(pin_path)
+        metadata = MODEL.DebianMetadata(
             source="perfetto",
             version="99.1-7",
             build_depends="debhelper-compat (= 13)",
         )
-        dsc, orig, debian = SOURCE.expected_canonical_names(metadata, pin)
+        dsc, orig, debian = MODEL.expected_canonical_names(metadata, pin)
         self.assertEqual(pin.archive_url, data["archive_url"])
         self.assertEqual(dsc, "perfetto_99.1-7.dsc")
         self.assertEqual(orig, "perfetto_99.1.orig.tar.gz")
         self.assertEqual(debian, "perfetto_99.1-7.debian.tar.xz")
 
     def test_debian_revision_does_not_change_upstream_pin(self):
-        pin = SOURCE.PerfettoPin.load()
-        first = SOURCE.DebianMetadata("perfetto", "57.2-1", "debhelper-compat (= 13)")
-        second = SOURCE.DebianMetadata("perfetto", "57.2-2", "debhelper-compat (= 13)")
+        pin = MODEL.PerfettoPin.load()
+        first = MODEL.DebianMetadata("perfetto", "57.2-1", "debhelper-compat (= 13)")
+        second = MODEL.DebianMetadata("perfetto", "57.2-2", "debhelper-compat (= 13)")
         self.assertEqual(
-            SOURCE.expected_canonical_names(first, pin)[1],
-            SOURCE.expected_canonical_names(second, pin)[1],
+            MODEL.expected_canonical_names(first, pin)[1],
+            MODEL.expected_canonical_names(second, pin)[1],
         )
 
     def test_manifest_rejects_debian_metadata(self):
-        data = json.loads(SOURCE.DEFAULT_PIN_PATH.read_text(encoding="utf-8"))
+        data = json.loads(MODEL.DEFAULT_PIN_PATH.read_text(encoding="utf-8"))
         data["package_version"] = "57.2-1"
         with tempfile.TemporaryDirectory() as work:
             pin_path = Path(work) / "pin.json"
             pin_path.write_text(json.dumps(data), encoding="utf-8")
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "manifest keys mismatch"
+                COMMON.SourcePackageError, "manifest keys mismatch"
             ):
-                SOURCE.PerfettoPin.load(pin_path)
+                MODEL.PerfettoPin.load(pin_path)
 
     def test_manifest_rejects_bad_archive_hash(self):
-        data = json.loads(SOURCE.DEFAULT_PIN_PATH.read_text(encoding="utf-8"))
+        data = json.loads(MODEL.DEFAULT_PIN_PATH.read_text(encoding="utf-8"))
         data["archive_sha256"] = "not-a-hash"
         with tempfile.TemporaryDirectory() as work:
             pin_path = Path(work) / "pin.json"
             pin_path.write_text(json.dumps(data), encoding="utf-8")
-            with self.assertRaisesRegex(SOURCE.SourcePackageError, "archive_sha256"):
-                SOURCE.PerfettoPin.load(pin_path)
+            with self.assertRaisesRegex(COMMON.SourcePackageError, "archive_sha256"):
+                MODEL.PerfettoPin.load(pin_path)
 
 
 class PublicationTest(unittest.TestCase):
@@ -172,7 +172,7 @@ class PublicationTest(unittest.TestCase):
             before = snapshot(destination)
             second = make_stage(root, "second")
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "refusing to clobber"
+                COMMON.SourcePackageError, "refusing to clobber"
             ):
                 SOURCE.publish_staged_set(second, destination, no_clobber=True)
             self.assertEqual(snapshot(destination), before)
@@ -186,7 +186,7 @@ class PublicationTest(unittest.TestCase):
             before = snapshot(destination)
             stage = make_stage(root)
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "not a regular file"
+                COMMON.SourcePackageError, "not a regular file"
             ):
                 SOURCE.publish_staged_set(stage, destination)
             self.assertEqual(snapshot(destination), before)
@@ -200,7 +200,7 @@ class PublicationTest(unittest.TestCase):
             before = snapshot(destination)
             stage = make_stage(root)
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "not a regular file"
+                COMMON.SourcePackageError, "not a regular file"
             ):
                 SOURCE.publish_staged_set(stage, destination)
             self.assertEqual(snapshot(destination), before)
@@ -212,7 +212,7 @@ class PublicationTest(unittest.TestCase):
             destination.write_text("not a directory\n", encoding="utf-8")
             stage = make_stage(root)
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "not a directory"
+                COMMON.SourcePackageError, "not a directory"
             ):
                 SOURCE.publish_staged_set(stage, destination)
             self.assertEqual(destination.read_text(encoding="utf-8"), "not a directory\n")
@@ -289,7 +289,7 @@ class PublicationTest(unittest.TestCase):
                 SOURCE._replace_path(source, target)
 
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "prior owned set restored"
+                COMMON.SourcePackageError, "prior owned set restored"
             ):
                 SOURCE.publish_staged_set(
                     second,
@@ -308,10 +308,10 @@ class PublicationTest(unittest.TestCase):
             with patch.object(
                 SOURCE,
                 "build_source_stage",
-                side_effect=SOURCE.SourcePackageError("injected generation failure"),
+                side_effect=COMMON.SourcePackageError("injected generation failure"),
             ):
                 with self.assertRaisesRegex(
-                    SOURCE.SourcePackageError, "injected generation failure"
+                    COMMON.SourcePackageError, "injected generation failure"
                 ):
                     SOURCE.generate_source(destination)
             self.assertEqual(snapshot(destination), before)
@@ -328,12 +328,12 @@ class PublicationTest(unittest.TestCase):
                 with patch.object(
                     SOURCE,
                     "validate_staged_set",
-                    side_effect=SOURCE.SourcePackageError(
+                    side_effect=COMMON.SourcePackageError(
                         "injected validation failure"
                     ),
                 ):
                     with self.assertRaisesRegex(
-                        SOURCE.SourcePackageError,
+                        COMMON.SourcePackageError,
                         "injected validation failure",
                     ):
                         SOURCE.generate_source(destination)
@@ -350,9 +350,9 @@ class ArchiveSafetyTest(unittest.TestCase):
                 info.size = len(payload)
                 tar.addfile(info, io.BytesIO(payload))
             with self.assertRaisesRegex(
-                SOURCE.SourcePackageError, "unsafe archive member"
+                COMMON.SourcePackageError, "unsafe archive member"
             ):
-                SOURCE._validated_tar_members(
+                SOURCE_INPUT.validated_tar_members(
                     archive,
                     expected_root="perfetto-deadbeef",
                 )

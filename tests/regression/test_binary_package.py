@@ -16,7 +16,8 @@ BUILD = ROOT / "build"
 sys.path.insert(0, str(BUILD))
 
 import binary_package as BINARY
-import source_package as SOURCE
+import packaging_common as COMMON
+import source_model as MODEL
 
 
 DEBS = (
@@ -36,8 +37,8 @@ OWNED = (
 
 def inspection(
     canonical_hashes: dict[str, str] | None = None,
-) -> SOURCE.SourceInspection:
-    return SOURCE.SourceInspection(
+) -> MODEL.SourceInspection:
+    return MODEL.SourceInspection(
         source="perfetto",
         version="57.2-1",
         build_depends="debhelper-compat (= 13)",
@@ -46,8 +47,8 @@ def inspection(
     )
 
 
-def pin() -> SOURCE.PerfettoPin:
-    return SOURCE.PerfettoPin(
+def pin() -> MODEL.PerfettoPin:
+    return MODEL.PerfettoPin(
         schema_version=1,
         project="perfetto",
         tag="v57.2",
@@ -185,8 +186,8 @@ class BuildWorkspaceTest(unittest.TestCase):
             def extract(
                 source_dir: Path,
                 work_root: Path,
-                source_pin: SOURCE.PerfettoPin,
-                source_inspection: SOURCE.SourceInspection,
+                source_pin: MODEL.PerfettoPin,
+                source_inspection: MODEL.SourceInspection,
             ) -> Path:
                 del source_dir, source_pin, source_inspection
                 source_tree = work_root / "perfetto-57.2"
@@ -227,8 +228,8 @@ class BuildWorkspaceTest(unittest.TestCase):
             def extract(
                 source_dir: Path,
                 work_root: Path,
-                source_pin: SOURCE.PerfettoPin,
-                source_inspection: SOURCE.SourceInspection,
+                source_pin: MODEL.PerfettoPin,
+                source_inspection: MODEL.SourceInspection,
             ) -> Path:
                 del source_dir, source_pin, source_inspection
                 replacement = work_root / "perfetto-57.2"
@@ -318,12 +319,12 @@ class BuildReportTest(unittest.TestCase):
             pin_path.write_text("pin\n", encoding="utf-8")
             artifact = root / "artifact.deb"
             artifact.write_text("artifact\n", encoding="utf-8")
-            source = inspection({dsc.name: SOURCE.sha256_file(dsc)})
+            source = inspection({dsc.name: COMMON.sha256_file(dsc)})
             with (
                 mock.patch.object(BINARY, "_package_version", return_value="1"),
                 mock.patch.object(BINARY, "_tool_version", return_value="tool"),
                 mock.patch.object(BINARY, "_buildflags", return_value={}),
-                mock.patch.object(BINARY, "_os_release", return_value="test-os"),
+                mock.patch.object(BINARY, "os_release", return_value="test-os"),
             ):
                 report = BINARY._build_report(
                     target="linux-arm64",
