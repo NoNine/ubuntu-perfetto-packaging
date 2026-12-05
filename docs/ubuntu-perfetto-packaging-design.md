@@ -538,6 +538,22 @@ upstream source under its Debian source directory name, the repository
 packaging tree under `debian/`, and no binary build output or other unvalidated
 staged artifacts.
 
+The source command caches the pinned upstream archive at
+`out/downloads/source/<project>-<commit>.tar.gz`. An existing cache entry is
+reused only when it is a regular, non-symlink file whose size and SHA-256 match
+`build/perfetto-pin.json`; a valid cache hit does not download. A missing entry
+is downloaded to a unique temporary file in the cache directory, verified, and
+atomically renamed into place. An invalid entry is an error unless the operator
+explicitly requests `--refresh-source-archive`, which downloads and replaces it.
+
+`--archive-path PATH` uses a caller-provided archive instead of the cache and
+still verifies it against the pin. It is mutually exclusive with
+`--refresh-source-archive`. The explicit archive does not populate the cache.
+The cache directory is builder-local disposable state and is not acceptance
+evidence. The cached upstream archive is distinct from the canonical Debian
+`.orig.tar.gz`, which is generated from the verified extracted source tree and
+published only under `out/debian-source/`.
+
 From the directory containing the prepared `perfetto-57.2/` tree, generate the
 canonical source package with the Debian-native command:
 

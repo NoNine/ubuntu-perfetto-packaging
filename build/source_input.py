@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import gzip
+import http.client
 import os
 import posixpath
 import shutil
 import stat
 import tarfile
+import tempfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from packaging_common import SourcePackageError, run_checked, sha256_file
 from source_model import PerfettoPin
+
+
+DEFAULT_SOURCE_ARCHIVE_CACHE_DIR = (
+    Path(__file__).resolve().parents[1] / "out" / "downloads" / "source"
+)
 
 
 @dataclass(frozen=True)
@@ -37,14 +44,90 @@ def download_archive(pin: PerfettoPin, destination: Path) -> None:
                 raise SourcePackageError(
                     f"upstream archive returned HTTP {status}"
                 )
-            with destination.open("xb") as output:
+            with destination.open("wb") as output:
                 shutil.copyfileobj(response, output, length=1024 * 1024)
     except SourcePackageError:
         raise
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
         raise SourcePackageError(
             f"cannot download pinned upstream archive: {error}"
         ) from error
+
+
+def source_archive_cache_path(
+    pin: PerfettoPin,
+    cache_dir: Path | None = None,
+) -> Path:
+    root = DEFAULT_SOURCE_ARCHIVE_CACHE_DIR if cache_dir is None else cache_dir
+    return root / f"{pin.project}-{pin.commit}.tar.gz"
+
+
+def acquire_source_archive(
+    pin: PerfettoPin,
+    *,
+    archive_path: Path | None = None,
+    refresh_source_archive: bool = False,
+    cache_dir: Path | None = None,
+) -> Path:
+    if archive_path is not None and refresh_source_archive:
+        raise SourcePackageError(
+            "an explicit source archive cannot be combined with refresh"
+        )
+    if archive_path is not None:
+        verify_archive_identity(archive_path, pin)
+        return archive_path
+
+    cache_root = (
+        DEFAULT_SOURCE_ARCHIVE_CACHE_DIR if cache_dir is None else cache_dir
+    )
+    cache_path = source_archive_cache_path(pin, cache_root)
+    try:
+        cache_stat = cache_path.lstat()
+    except FileNotFoundError:
+        cache_stat = None
+    except OSError as error:
+        raise SourcePackageError(
+            f"cannot inspect upstream archive cache entry: {error}"
+        ) from error
+
+    if cache_stat is not None and not refresh_source_archive:
+        if not stat.S_ISREG(cache_stat.st_mode):
+            raise SourcePackageError(
+                f"upstream archive cache entry is not a regular file: {cache_path}"
+            )
+        verify_archive_identity(cache_path, pin)
+        return cache_path
+
+    if cache_stat is not None and stat.S_ISDIR(cache_stat.st_mode):
+        raise SourcePackageError(
+            f"upstream archive cache entry is a directory: {cache_path}"
+        )
+
+    try:
+        cache_root.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{cache_path.name}.",
+            suffix=".tmp",
+            dir=cache_root,
+        )
+        os.close(descriptor)
+    except OSError as error:
+        raise SourcePackageError(
+            f"cannot prepare upstream archive cache: {error}"
+        ) from error
+
+    temporary_path = Path(temporary_name)
+    try:
+        download_archive(pin, temporary_path)
+        verify_archive_identity(temporary_path, pin)
+        os.replace(temporary_path, cache_path)
+    except OSError as error:
+        raise SourcePackageError(
+            f"cannot cache pinned upstream archive: {error}"
+        ) from error
+    finally:
+        temporary_path.unlink(missing_ok=True)
+    return cache_path
 
 
 def verify_archive_identity(path: Path, pin: PerfettoPin) -> None:
@@ -274,12 +357,15 @@ def prepare_source_tree(
     work_root: Path,
     *,
     archive_path: Path | None = None,
+    refresh_source_archive: bool = False,
 ) -> PreparedSource:
     download = work_root / "upstream.tar.gz"
-    if archive_path is None:
-        download_archive(pin, download)
-    else:
-        shutil.copy2(archive_path, download)
+    source_archive = acquire_source_archive(
+        pin,
+        archive_path=archive_path,
+        refresh_source_archive=refresh_source_archive,
+    )
+    shutil.copy2(source_archive, download)
     verify_archive_identity(download, pin)
 
     extracted_parent = work_root / "extracted"

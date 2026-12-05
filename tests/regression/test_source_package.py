@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Regression checks for source-package pin and publication behavior."""
 
+import hashlib
+import http.client
 import io
 import json
 import os
@@ -41,6 +43,23 @@ def make_stage(root: Path, label: str = "new") -> Path:
     for index, name in enumerate(OWNED):
         (stage / name).write_text(f"{label}-{index}-{name}\n", encoding="utf-8")
     return stage
+
+
+def make_pin(payload: bytes) -> MODEL.PerfettoPin:
+    return MODEL.PerfettoPin(
+        schema_version=1,
+        project="perfetto",
+        tag="v57.2",
+        upstream_version="57.2",
+        commit="a" * 40,
+        release_date="2026-07-07",
+        source_url="https://example.invalid/perfetto",
+        archive_url="https://example.invalid/perfetto.tar.gz",
+        archive_size=len(payload),
+        archive_sha256=hashlib.sha256(payload).hexdigest(),
+        source_directory="perfetto-57.2",
+        spot_checks={"BUILD.gn": "b" * 64},
+    )
 
 
 def snapshot(root: Path) -> dict[str, tuple[str, bytes]]:
@@ -338,6 +357,275 @@ class PublicationTest(unittest.TestCase):
                     ):
                         SOURCE.generate_source(destination)
             self.assertEqual(snapshot(destination), before)
+
+    def test_generation_forwards_archive_acquisition_options(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            destination = root / "source"
+            stage = make_stage(root)
+            inspection = MODEL.SourceInspection(
+                source="perfetto",
+                version="57.2-1",
+                build_depends="debhelper-compat (= 13)",
+                canonical_hashes={},
+                debian_inventory={},
+            )
+            cases = (
+                (Path("/preloaded/perfetto.tar.gz"), False),
+                (None, True),
+            )
+            for archive_path, refresh in cases:
+                with self.subTest(archive_path=archive_path, refresh=refresh):
+                    with patch.object(
+                        SOURCE,
+                        "build_source_stage",
+                        return_value=stage,
+                    ) as build:
+                        with patch.object(
+                            SOURCE,
+                            "inspect_source_artifacts",
+                            return_value=inspection,
+                        ):
+                            with patch.object(SOURCE, "publish_staged_set"):
+                                SOURCE.generate_source(
+                                    destination,
+                                    archive_path=archive_path,
+                                    refresh_source_archive=refresh,
+                                )
+                    self.assertIs(
+                        build.call_args.kwargs["archive_path"],
+                        archive_path,
+                    )
+                    self.assertEqual(
+                        build.call_args.kwargs["refresh_source_archive"],
+                        refresh,
+                    )
+
+    def test_generation_rejects_conflicting_archive_options(self):
+        with self.assertRaisesRegex(
+            COMMON.SourcePackageError,
+            "cannot be combined",
+        ):
+            SOURCE.generate_source(
+                Path("unused"),
+                archive_path=Path("preloaded.tar.gz"),
+                refresh_source_archive=True,
+            )
+
+
+class SourceArchiveCacheTest(unittest.TestCase):
+    def test_valid_cache_hit_does_not_download(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work) / "cache"
+            cache.mkdir()
+            cached = SOURCE_INPUT.source_archive_cache_path(pin, cache)
+            cached.write_bytes(payload)
+            with patch.object(SOURCE_INPUT, "download_archive") as download:
+                acquired = SOURCE_INPUT.acquire_source_archive(
+                    pin,
+                    cache_dir=cache,
+                )
+            self.assertEqual(acquired, cached)
+            download.assert_not_called()
+
+    def test_missing_cache_downloads_once_and_atomically_publishes(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+        real_replace = os.replace
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work) / "cache"
+            cached = SOURCE_INPUT.source_archive_cache_path(pin, cache)
+            downloads = []
+
+            def download(_pin, destination):
+                downloads.append(destination)
+                self.assertEqual(destination.parent, cache)
+                self.assertRegex(destination.name, r"^\.perfetto-.*\.tmp$")
+                destination.write_bytes(payload)
+
+            with patch.object(
+                SOURCE_INPUT,
+                "download_archive",
+                side_effect=download,
+            ):
+                with patch.object(
+                    SOURCE_INPUT.os,
+                    "replace",
+                    wraps=real_replace,
+                ) as replace:
+                    acquired = SOURCE_INPUT.acquire_source_archive(
+                        pin,
+                        cache_dir=cache,
+                    )
+
+            self.assertEqual(len(downloads), 1)
+            self.assertEqual(acquired, cached)
+            self.assertEqual(cached.read_bytes(), payload)
+            self.assertEqual([path for path in cache.iterdir()], [cached])
+            replace.assert_called_once_with(downloads[0], cached)
+
+    def test_invalid_existing_cache_entries_are_rejected(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+        cases = ("corrupt", "wrong-size", "symlink", "fifo")
+        for case in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as work:
+                root = Path(work)
+                cache = root / "cache"
+                cache.mkdir()
+                cached = SOURCE_INPUT.source_archive_cache_path(pin, cache)
+                if case == "corrupt":
+                    cached.write_bytes(b"x" * len(payload))
+                elif case == "wrong-size":
+                    cached.write_bytes(payload + b"extra")
+                elif case == "symlink":
+                    target = root / "target"
+                    target.write_bytes(payload)
+                    cached.symlink_to(target)
+                else:
+                    os.mkfifo(cached)
+
+                with patch.object(SOURCE_INPUT, "download_archive") as download:
+                    with self.assertRaises(COMMON.SourcePackageError):
+                        SOURCE_INPUT.acquire_source_archive(
+                            pin,
+                            cache_dir=cache,
+                        )
+                download.assert_not_called()
+
+    def test_refresh_replaces_corrupt_regular_cache_entry(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work) / "cache"
+            cache.mkdir()
+            cached = SOURCE_INPUT.source_archive_cache_path(pin, cache)
+            cached.write_bytes(b"corrupt")
+
+            def download(_pin, destination):
+                destination.write_bytes(payload)
+
+            with patch.object(
+                SOURCE_INPUT,
+                "download_archive",
+                side_effect=download,
+            ) as downloader:
+                acquired = SOURCE_INPUT.acquire_source_archive(
+                    pin,
+                    refresh_source_archive=True,
+                    cache_dir=cache,
+                )
+
+            self.assertEqual(acquired, cached)
+            self.assertEqual(cached.read_bytes(), payload)
+            downloader.assert_called_once()
+
+    def test_invalid_download_is_not_published(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work) / "cache"
+            cached = SOURCE_INPUT.source_archive_cache_path(pin, cache)
+
+            def download(_pin, destination):
+                destination.write_bytes(b"invalid")
+
+            with patch.object(
+                SOURCE_INPUT,
+                "download_archive",
+                side_effect=download,
+            ):
+                with self.assertRaisesRegex(
+                    COMMON.SourcePackageError,
+                    "size mismatch",
+                ):
+                    SOURCE_INPUT.acquire_source_archive(
+                        pin,
+                        cache_dir=cache,
+                    )
+
+            self.assertFalse(cached.exists())
+            self.assertEqual(list(cache.iterdir()), [])
+
+    def test_truncated_download_is_reported_and_not_published(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+
+        class TruncatedResponse:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, _size=-1):
+                raise http.client.IncompleteRead(b"partial")
+
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work) / "cache"
+            with patch.object(
+                SOURCE_INPUT.urllib.request,
+                "urlopen",
+                return_value=TruncatedResponse(),
+            ):
+                with self.assertRaisesRegex(
+                    COMMON.SourcePackageError,
+                    "cannot download pinned upstream archive",
+                ):
+                    SOURCE_INPUT.acquire_source_archive(
+                        pin,
+                        cache_dir=cache,
+                    )
+
+            self.assertEqual(list(cache.iterdir()), [])
+
+    def test_explicit_archive_bypasses_cache_and_checks_identity(self):
+        payload = b"pinned upstream archive"
+        pin = make_pin(payload)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            archive = root / "preloaded.tar.gz"
+            archive.write_bytes(payload)
+            cache = root / "cache"
+            cache.mkdir()
+            ignored = SOURCE_INPUT.source_archive_cache_path(pin, cache)
+            ignored.write_bytes(b"invalid")
+            with patch.object(SOURCE_INPUT, "download_archive") as download:
+                acquired = SOURCE_INPUT.acquire_source_archive(
+                    pin,
+                    archive_path=archive,
+                    cache_dir=cache,
+                )
+            self.assertEqual(acquired, archive)
+            self.assertEqual(ignored.read_bytes(), b"invalid")
+            download.assert_not_called()
+
+            archive.write_bytes(b"wrong archive")
+            with self.assertRaisesRegex(
+                COMMON.SourcePackageError,
+                "size mismatch",
+            ):
+                SOURCE_INPUT.acquire_source_archive(
+                    pin,
+                    archive_path=archive,
+                    cache_dir=cache,
+                )
+
+    def test_explicit_archive_and_refresh_are_mutually_exclusive(self):
+        pin = make_pin(b"pinned upstream archive")
+        with self.assertRaisesRegex(
+            COMMON.SourcePackageError,
+            "cannot be combined",
+        ):
+            SOURCE_INPUT.acquire_source_archive(
+                pin,
+                archive_path=Path("preloaded.tar.gz"),
+                refresh_source_archive=True,
+            )
 
 
 class ArchiveSafetyTest(unittest.TestCase):

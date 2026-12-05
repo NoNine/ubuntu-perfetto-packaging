@@ -77,7 +77,12 @@ def generate_source(
     packaging_dir: Path = DEFAULT_PACKAGING_DIR,
     command: str | None = None,
     archive_path: Path | None = None,
+    refresh_source_archive: bool = False,
 ) -> SourceInspection:
+    if archive_path is not None and refresh_source_archive:
+        raise SourcePackageError(
+            "an explicit source archive cannot be combined with refresh"
+        )
     pin = PerfettoPin.load(pin_path)
     command_text = command or "build/package.py source"
     with tempfile.TemporaryDirectory(prefix="perfetto-source-generate-") as work:
@@ -89,6 +94,7 @@ def generate_source(
             work_path,
             command=command_text,
             archive_path=archive_path,
+            refresh_source_archive=refresh_source_archive,
         )
         inspection = inspect_source_artifacts(
             stage,

@@ -30,6 +30,17 @@ def build_parser():
         action="store_true",
         help="fail if any file owned by the source package already exists",
     )
+    archive_options = source.add_mutually_exclusive_group()
+    archive_options.add_argument(
+        "--archive-path",
+        type=Path,
+        help="use and verify a preloaded pinned upstream archive",
+    )
+    archive_options.add_argument(
+        "--refresh-source-archive",
+        action="store_true",
+        help="download and replace the cached pinned upstream archive",
+    )
 
     build = subparsers.add_parser(
         "build",
@@ -61,6 +72,8 @@ def main():
             inspection = generate_source(
                 Path(args.out_dir),
                 no_clobber=args.no_clobber,
+                archive_path=args.archive_path,
+                refresh_source_archive=args.refresh_source_archive,
                 command=" ".join([sys.executable, *sys.argv]),
             )
         except (PackagingError, OSError) as error:

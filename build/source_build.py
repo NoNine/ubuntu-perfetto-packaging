@@ -130,6 +130,7 @@ def build_source_stage(
     *,
     command: str,
     archive_path: Path | None = None,
+    refresh_source_archive: bool = False,
 ) -> Path:
     metadata = read_debian_metadata(packaging_dir)
     expected_dsc, expected_orig, expected_debian = expected_canonical_names(
@@ -140,6 +141,7 @@ def build_source_stage(
         packaging_dir,
         work_root,
         archive_path=archive_path,
+        refresh_source_archive=refresh_source_archive,
     )
     generated_dsc, generated_orig, generated_debian = _run_dpkg_source(
         prepared.build_root,

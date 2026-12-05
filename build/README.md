@@ -11,7 +11,8 @@ by the [PRD](../docs/prd.md), [packaging design](../docs/ubuntu-perfetto-packagi
 Generate the canonical source package:
 
 ```bash
-python3 build/package.py source --out-dir out/debian-source [--no-clobber]
+python3 build/package.py source --out-dir out/debian-source \
+  [--archive-path PATH | --refresh-source-archive] [--no-clobber]
 ```
 
 The source command trusts successful `dpkg-source -b` output, requires the
@@ -32,6 +33,20 @@ CHECKSUMS.sha256
 Unrelated files are preserved. `--no-clobber` fails with status 1 before any
 change when an owned file already exists. Symlinks and non-regular files at
 owned paths are conflicts in either mode.
+
+By default, the command verifies and reuses the pinned upstream archive at
+`out/downloads/source/<project>-<commit>.tar.gz`. The cache entry must be a
+regular, non-symlink file matching the size and SHA-256 in
+[`perfetto-pin.json`](perfetto-pin.json). A missing entry is downloaded to a
+unique temporary file in that directory, verified, and atomically renamed. An
+invalid entry fails the command; `--refresh-source-archive` intentionally
+downloads a replacement. `--archive-path PATH` instead verifies and uses a
+preloaded archive without reading or populating the cache. The two options are
+mutually exclusive.
+
+The cached upstream archive is builder-local, disposable state. It is not the
+canonical Debian `.orig.tar.gz` generated from the verified source tree and
+published under `out/debian-source/`.
 
 Build a target from the canonical source directory:
 
@@ -91,6 +106,7 @@ produce `SRC-001` and `SRC-002` results in the same run root.
 
 ```text
 out/debian-source/                 canonical .dsc and referenced files
+out/downloads/source/              verified upstream archive cache
 out/linux-amd64/debian/build/      persistent amd64 source and GN/Ninja cache
 out/linux-amd64/debian/dist/       amd64 packages, changes, buildinfo, report
 out/linux-arm64/debian/build/      persistent arm64 source and GN/Ninja cache

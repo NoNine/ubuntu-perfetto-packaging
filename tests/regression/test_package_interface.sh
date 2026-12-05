@@ -24,6 +24,10 @@ build_help=$(python3 "$package" build --help 2>&1) ||
   check_fail "build help was not readable"
 [[ "$source_help" == *"--no-clobber"* ]] ||
   check_fail "source help does not document --no-clobber"
+[[ "$source_help" == *"--archive-path"* ]] ||
+  check_fail "source help does not document --archive-path"
+[[ "$source_help" == *"--refresh-source-archive"* ]] ||
+  check_fail "source help does not document --refresh-source-archive"
 [[ "$build_help" == *"--clean"* ]] ||
   check_fail "build help does not document --clean"
 
@@ -32,6 +36,26 @@ python3 "$package" source >/dev/null 2>&1
 status=$?
 set -e
 [[ "$status" -eq 2 ]] || check_fail "source without --out-dir returned $status, expected 2"
+
+set +e
+python3 "$package" source --out-dir "$work/source" \
+  --archive-path "$work/archive.tar.gz" --refresh-source-archive \
+  >/dev/null 2>&1
+status=$?
+set -e
+[[ "$status" -eq 2 ]] ||
+  check_fail "conflicting source archive options returned $status, expected 2"
+
+printf 'not the pinned archive\n' >"$work/archive.tar.gz"
+set +e
+output=$(python3 "$package" source --out-dir "$work/source" \
+  --archive-path "$work/archive.tar.gz" 2>&1)
+status=$?
+set -e
+[[ "$status" -eq 1 ]] ||
+  check_fail "invalid explicit archive returned $status, expected 1"
+[[ "$output" == *"upstream archive size mismatch"* ]] ||
+  check_fail "invalid explicit archive was not identity-checked"
 
 set +e
 python3 "$package" build --target bad --source-dir "$work" >/dev/null 2>&1
