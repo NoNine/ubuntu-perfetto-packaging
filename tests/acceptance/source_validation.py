@@ -1,4 +1,4 @@
-"""Inspect source-package artifacts and verify clean Debian extraction."""
+"""Independently inspect source artifacts and verify clean extraction."""
 
 from __future__ import annotations
 

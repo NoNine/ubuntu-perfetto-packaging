@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build"
 sys.path.insert(0, str(BUILD))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import packaging_common as COMMON
 import source_model as MODEL
