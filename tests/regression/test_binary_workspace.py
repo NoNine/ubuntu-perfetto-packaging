@@ -20,6 +20,26 @@ from binary_test_support import inspection, pin
 
 
 class BuildWorkspaceTest(unittest.TestCase):
+    def test_clean_extraction_uses_dpkg_source(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            source_dir = root / "source"
+            build_dir = root / "build"
+            dsc = source_dir / "perfetto_57.2-1.dsc"
+            source = inspection({dsc.name: "1" * 64})
+            with mock.patch.object(WORKSPACE, "run_checked") as run:
+                source_tree = WORKSPACE.extract_source(
+                    source_dir,
+                    build_dir,
+                    pin(),
+                    source,
+                )
+            run.assert_called_once_with(
+                ["dpkg-source", "-x", str(dsc), str(source_tree)],
+                cwd=build_dir,
+                timeout=600,
+            )
+
     def test_matching_marker_reuses_extracted_tree(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

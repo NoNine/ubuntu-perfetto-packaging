@@ -549,13 +549,20 @@ SOURCE_DATE_EPOCH="$(date -u -d '2026-07-07 00:00:00' +%s)" \
 
 This produces the `.dsc`, `.orig.tar.gz`, and `.debian.tar.xz` files in the
 parent directory. The date expression must be updated from `release_date` when
-the pin changes. The source-package checksums are recorded and validated.
+the pin changes.
+
+The normal generation workflow trusts successful `dpkg-source -b` output for
+the internal metadata and checksums in the canonical source-package files. It
+requires the expected artifact inventory, records their SHA-256 values, and
+publishes the set without parsing or extracting it again. Independent manifest
+verification belongs to `SRC-001`; independent clean extraction belongs to
+`SRC-002`.
 
 ### 8.2 Shared Binary Build Mechanics
 
-Later architecture builds consume the exact source-package set generated and
-validated in Section 8.1. They must not independently regenerate an unverified
-source tree.
+Later architecture builds consume the exact source-package set generated in
+Section 8.1 and accepted by the source cases. They must not independently
+regenerate an unverified source tree.
 
 Both binary targets use a persistent, builder-owned workspace at
 `out/<target>/debian/build/`. The workspace contains the extracted source tree,

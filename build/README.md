@@ -14,10 +14,12 @@ Generate the canonical source package:
 python3 build/package.py source --out-dir out/debian-source [--no-clobber]
 ```
 
-The source command stages and validates the complete source set before
-publishing anything. An absent output directory is created. An existing output
-path must be a directory. By default, the command replaces only its owned
-files:
+The source command trusts successful `dpkg-source -b` output, requires the
+exact owned inventory, and records the canonical artifact hashes before
+publishing anything. Independent manifest verification and clean extraction
+belong to `SRC-001` and `SRC-002`. An absent output directory is created. An
+existing output path must be a directory. By default, the command replaces
+only its owned files:
 
 ```text
 perfetto_<version>.dsc

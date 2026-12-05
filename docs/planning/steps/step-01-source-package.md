@@ -33,9 +33,11 @@ architecture builds.
   - `perfetto_57.2-1.dsc`;
   - `perfetto_57.2.orig.tar.gz`;
   - `perfetto_57.2-1.debian.tar.xz`.
-- Verify `.dsc` referenced-file checksums and source-format metadata.
-- Extract the generated `.dsc` in a clean temporary directory and confirm that
-  it reproduces the expected upstream source and Debian packaging tree.
+- Verify `.dsc` referenced-file checksums and source-format metadata through
+  `SRC-001`.
+- Extract the generated `.dsc` in a clean temporary directory through
+  `SRC-002` and confirm that it reproduces the expected upstream source and
+  Debian packaging tree.
 - Record declared `Build-Depends` and fail if packaging requires an
   undeclared project-local tool or prior build output.
 - Publish the canonical source set under `out/debian-source/` with a source
@@ -67,11 +69,14 @@ The source-generation command is:
 python3 build/package.py source --out-dir <dir> [--no-clobber]
 ```
 
-The command stages and validates the complete source set before publication.
-An absent output directory is created; an existing output path must be a
-directory. Its owned inventory is the `.dsc`, `.orig.tar.gz`,
-`.debian.tar.xz`, `source-report.json`, and `CHECKSUMS.sha256`. The default
-replaces only owned regular files and preserves unrelated files.
+The command stages the complete source set, trusts successful `dpkg-source -b`
+output, verifies its exact owned inventory, and records canonical hashes before
+publication. `SRC-001` independently verifies the published manifest and
+`SRC-002` performs clean extraction. An absent output directory is created; an
+existing output path must be a directory. Its owned inventory is the `.dsc`,
+`.orig.tar.gz`, `.debian.tar.xz`, `source-report.json`, and
+`CHECKSUMS.sha256`. The default replaces only owned regular files and preserves
+unrelated files.
 `--no-clobber` fails with status 1 before any change when an owned path already
 exists. Symlinks and non-regular files at owned paths are always conflicts.
 Tarballs are published before the `.dsc`; an existing `.dsc` is hidden before

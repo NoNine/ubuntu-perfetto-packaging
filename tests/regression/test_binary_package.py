@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,31 @@ sys.path.insert(0, str(ROOT / "tests" / "regression"))
 
 import binary_package as BINARY
 from binary_test_support import CHANGES, DEBS, OWNED, make_stage, snapshot
+
+
+class SourcePreflightTest(unittest.TestCase):
+    def test_binary_build_uses_source_artifact_preflight(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            with (
+                mock.patch.object(BINARY, "preflight_target"),
+                mock.patch.object(
+                    BINARY.PerfettoPin,
+                    "load",
+                    return_value=mock.Mock(),
+                ),
+                mock.patch.object(
+                    BINARY,
+                    "inspect_source_artifacts",
+                    side_effect=RuntimeError("stop after source preflight"),
+                ) as inspect,
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError,
+                    "stop after source preflight",
+                ):
+                    BINARY.build_binary("linux-amd64", root / "source")
+            inspect.assert_called_once()
 
 
 class PublicationTest(unittest.TestCase):

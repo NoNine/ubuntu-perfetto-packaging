@@ -22,7 +22,7 @@ from source_model import (
     PerfettoPin,
     SourceInspection,
 )
-from source_validation import validate_staged_set
+from source_artifacts import inspect_source_artifacts
 
 
 def _owned_names(stage: Path) -> list[str]:
@@ -90,7 +90,12 @@ def generate_source(
             command=command_text,
             archive_path=archive_path,
         )
-        inspection = validate_staged_set(stage, pin, packaging_dir, pin_path)
+        inspection = inspect_source_artifacts(
+            stage,
+            pin,
+            packaging_dir,
+            allow_unrelated=False,
+        )
         publish_staged_set(
             stage,
             out_dir,

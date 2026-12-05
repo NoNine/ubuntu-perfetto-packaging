@@ -327,7 +327,7 @@ class PublicationTest(unittest.TestCase):
             with patch.object(SOURCE, "build_source_stage", return_value=second):
                 with patch.object(
                     SOURCE,
-                    "validate_staged_set",
+                    "inspect_source_artifacts",
                     side_effect=COMMON.SourcePackageError(
                         "injected validation failure"
                     ),

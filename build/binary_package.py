@@ -51,7 +51,7 @@ from source_model import (
     DEFAULT_PIN_PATH,
     PerfettoPin,
 )
-from source_validation import inspect_source_set
+from source_artifacts import inspect_source_artifacts
 
 
 def publish_staged_set(
@@ -120,11 +120,10 @@ def build_binary(
     command_text = command or (
         f"build/package.py build --target {target.name}"
     )
-    inspection = inspect_source_set(
+    inspection = inspect_source_artifacts(
         source_dir,
         pin,
         packaging_dir,
-        pin_path,
     )
     expected_names = expected_artifact_names(
         inspection,
