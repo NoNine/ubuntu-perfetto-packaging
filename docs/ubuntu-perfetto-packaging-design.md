@@ -530,14 +530,32 @@ adoption requires a separate compatibility and acceptance change.
 
 ## 8. Build And Release Flow
 
-### 8.1 Canonical Source First
+### 8.1 Canonical Source Generation
 
 One source package set is generated first from the pinned upstream archive and
-the repository Debian packaging tree. Its `.dsc`, `.orig.tar.gz`, and
-`.debian.tar.xz` checksums are recorded.
+the repository Debian packaging tree. The source tree must contain the pinned
+upstream source under its Debian source directory name, the repository
+packaging tree under `debian/`, and no binary build output or other unvalidated
+staged artifacts.
 
-Later architecture builds consume that exact source-package set. They must not
-independently regenerate an unverified source tree.
+From the directory containing the prepared `perfetto-57.2/` tree, generate the
+canonical source package with the Debian-native command:
+
+```bash
+# release_date from build/perfetto-pin.json.
+SOURCE_DATE_EPOCH="$(date -u -d '2026-07-07 00:00:00' +%s)" \
+  dpkg-source -b perfetto-57.2
+```
+
+This produces the `.dsc`, `.orig.tar.gz`, and `.debian.tar.xz` files in the
+parent directory. The date expression must be updated from `release_date` when
+the pin changes. The source-package checksums are recorded and validated.
+
+### 8.2 Shared Binary Build Mechanics
+
+Later architecture builds consume the exact source-package set generated and
+validated in Section 8.1. They must not independently regenerate an unverified
+source tree.
 
 Both binary targets use a persistent, builder-owned workspace at
 `out/<target>/debian/build/`. The workspace contains the extracted source tree,
@@ -555,7 +573,7 @@ only the newly validated package set to
 `out/<target>/debian/dist/`. Build workspaces are disposable and are not
 acceptance evidence.
 
-### 8.2 Native amd64 Build
+### 8.3 Native amd64 Build
 
 The amd64 binary package is built from an extraction of the canonical `.dsc`.
 The initial workspace population and each clean build use:
@@ -572,7 +590,7 @@ The result is:
 - `perfetto-dev_57.2-1_amd64.deb`
 - corresponding `.buildinfo` and `.changes` files
 
-### 8.3 Cross arm64 Build
+### 8.4 Cross arm64 Build
 
 The arm64 package is cross-built on Ubuntu 22.04 amd64 from the same canonical
 source-package set:
