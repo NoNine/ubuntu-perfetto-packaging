@@ -11,7 +11,6 @@ from binary_evidence import tool_version
 from binary_model import BinaryTarget
 from packaging_common import (
     BinaryPackageError,
-    parse_deb822,
     run_checked,
 )
 
@@ -112,43 +111,7 @@ def run_build_command(
         )
 
 
-def validate_deb_metadata(
-    deb_path: Path,
-    *,
-    package: str,
-    version: str,
-    architecture: str,
-) -> dict[str, str]:
-    result = run_checked(
-        ["dpkg-deb", "--field", str(deb_path)],
-        timeout=60,
-    )
-    fields = parse_deb822(result.stdout)
-    expected = {
-        "Package": package,
-        "Version": version,
-        "Architecture": architecture,
-    }
-    for key, value in expected.items():
-        if fields.get(key) != value:
-            raise BinaryPackageError(
-                f"{deb_path.name} {key} mismatch: "
-                f"expected {value!r}, got {fields.get(key)!r}"
-            )
-    return {
-        key: fields.get(key, "")
-        for key in (
-            "Package",
-            "Version",
-            "Architecture",
-            "Depends",
-            "Section",
-            "Priority",
-        )
-    }
-
-
-def collect_artifacts(
+def collect_expected_artifacts(
     output_parent: Path,
     expected_names: tuple[str, str, str, str],
 ) -> dict[str, Path]:
@@ -158,15 +121,4 @@ def collect_artifacts(
         if not path.is_file() or path.is_symlink() or path.stat().st_size == 0:
             raise BinaryPackageError(f"missing or invalid build artifact: {name}")
         artifacts[name] = path
-
-    candidates = {
-        path.name
-        for pattern in ("*.deb", "*.ddeb", "*.buildinfo", "*.changes")
-        for path in output_parent.glob(pattern)
-    }
-    if candidates != set(expected_names):
-        raise BinaryPackageError(
-            "binary build output inventory mismatch: "
-            f"expected={sorted(expected_names)}, got={sorted(candidates)}"
-        )
     return artifacts

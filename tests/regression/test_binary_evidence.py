@@ -62,12 +62,15 @@ class BuildReportTest(unittest.TestCase):
                     pin=pin(),
                     pin_path=pin_path,
                     artifacts={artifact.name: artifact},
-                    package_fields={},
                     command="build",
                     deb_build_options="noautodbgsym",
                 )
             self.assertEqual(report["target"], "linux-arm64")
             self.assertEqual(report["build_mode"], "incremental")
+            self.assertNotIn(
+                "fields",
+                report["artifacts"][artifact.name],
+            )
 
 
 if __name__ == "__main__":

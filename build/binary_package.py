@@ -14,12 +14,11 @@ from artifact_publication import replace_path as _replace_path
 from binary_build import (
     buildpackage_command,
     check_build_dependencies,
-    collect_artifacts,
+    collect_expected_artifacts,
     prepare_build_environment,
     preflight_target,
     remove_previous_build_artifacts,
     run_build_command,
-    validate_deb_metadata,
 )
 from binary_evidence import build_report
 from binary_model import (
@@ -149,22 +148,7 @@ def build_binary(
         timeout=14400,
         env=build_env,
     )
-    artifacts = collect_artifacts(work_root, expected_names)
-    deb_names = tuple(name for name in expected_names if name.endswith(".deb"))
-    package_fields = {
-        deb_names[0]: validate_deb_metadata(
-            artifacts[deb_names[0]],
-            package=inspection.source,
-            version=inspection.version,
-            architecture=target.debian_architecture,
-        ),
-        deb_names[1]: validate_deb_metadata(
-            artifacts[deb_names[1]],
-            package=f"{inspection.source}-dev",
-            version=inspection.version,
-            architecture=target.debian_architecture,
-        ),
-    }
+    artifacts = collect_expected_artifacts(work_root, expected_names)
 
     with tempfile.TemporaryDirectory(
         prefix=".perfetto-binary-stage-",
@@ -181,7 +165,6 @@ def build_binary(
             pin=pin,
             pin_path=pin_path,
             artifacts=artifacts,
-            package_fields=package_fields,
             command=command_text,
             deb_build_options=build_env["DEB_BUILD_OPTIONS"],
         )

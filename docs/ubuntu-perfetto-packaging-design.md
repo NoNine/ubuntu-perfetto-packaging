@@ -573,6 +573,13 @@ only the newly validated package set to
 `out/<target>/debian/dist/`. Build workspaces are disposable and are not
 acceptance evidence.
 
+The binary workflow owns target selection, command execution, workspace state,
+expected artifact collection, project evidence, and publication. It trusts
+successful Debian tooling for the internal metadata and checksums in generated
+`.deb`, `.buildinfo`, and `.changes` files. Independent package metadata,
+architecture, dependency, and ABI verification belongs to the `PKG-*`
+acceptance cases.
+
 ### 8.3 Native amd64 Build
 
 The amd64 binary package is built from an extraction of the canonical `.dsc`.

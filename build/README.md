@@ -56,11 +56,13 @@ marker, invalid extracted metadata, or `--clean` performs a clean extraction
 and build. Toolchain or dependency changes require `--clean`.
 
 The build checks the declared Build-Depends, removes previous expected package
-outputs, and stages and validates the complete result before publication. A
-failed build does not replace the previous owned output files.
-`build-report.json` records the selected clean or incremental build mode.
-Auto-generated debug-symbol packages are disabled because they are not part of
-the binary deliverable.
+outputs, requires the expected `.deb`, `.buildinfo`, and `.changes` files, and
+publishes only that owned set. Successful Debian tooling is authoritative for
+the internal metadata in those files; package architecture, dependency, and
+version qualification belongs to `PKG-002`. A failed build does not replace
+the previous owned output files. `build-report.json` records the selected
+clean or incremental build mode. Auto-generated debug-symbol packages are
+disabled because they are not part of the binary deliverable.
 
 The arm64 command remains an intentional status-3 stub until Step 03.
 

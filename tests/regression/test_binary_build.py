@@ -73,11 +73,11 @@ class ArtifactCollectionTest(unittest.TestCase):
             for name in ARTIFACTS:
                 (root / name).write_text(name + "\n", encoding="utf-8")
             self.assertEqual(
-                set(BUILD.collect_artifacts(root, ARTIFACTS)),
+                set(BUILD.collect_expected_artifacts(root, ARTIFACTS)),
                 set(ARTIFACTS),
             )
 
-    def test_extra_artifact_is_rejected(self):
+    def test_unrelated_artifact_is_ignored(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             for name in ARTIFACTS:
@@ -86,11 +86,10 @@ class ArtifactCollectionTest(unittest.TestCase):
                 "unexpected\n",
                 encoding="utf-8",
             )
-            with self.assertRaisesRegex(
-                MODEL.BinaryPackageError,
-                "inventory mismatch",
-            ):
-                BUILD.collect_artifacts(root, ARTIFACTS)
+            self.assertEqual(
+                set(BUILD.collect_expected_artifacts(root, ARTIFACTS)),
+                set(ARTIFACTS),
+            )
 
 
 if __name__ == "__main__":

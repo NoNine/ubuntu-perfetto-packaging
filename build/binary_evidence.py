@@ -79,7 +79,6 @@ def build_report(
     pin: PerfettoPin,
     pin_path: Path,
     artifacts: dict[str, Path],
-    package_fields: dict[str, dict[str, str]],
     command: str,
     deb_build_options: str,
 ) -> dict[str, object]:
@@ -150,11 +149,6 @@ def build_report(
             name: {
                 "sha256": sha256_file(path),
                 "size": path.stat().st_size,
-                **(
-                    {"fields": package_fields[name]}
-                    if name in package_fields
-                    else {}
-                ),
             }
             for name, path in sorted(artifacts.items())
         },
