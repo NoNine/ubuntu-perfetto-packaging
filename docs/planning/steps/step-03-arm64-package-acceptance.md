@@ -98,7 +98,7 @@ is accepted.
 
 ## Artifact Handoff
 
-Step 04 receives:
+Project completion retains:
 
 - the unchanged canonical source set and checksums;
 - amd64 and arm64 package checksum inventories;

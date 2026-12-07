@@ -30,8 +30,6 @@ step gates, runnable handoffs, and evidence placement.
   for that campaign.
 - Tests of build helpers, fixture setup, or other project tooling may exist
   outside this contract. They do not substitute for package-level acceptance.
-- Final delivery acceptance requires `DEL-001` and all required prior case
-  results.
 - `Status: current` makes this contract normative. It does not claim that the
   executable harness exists yet: implementation work that activates a case
   owns adding its entry point and fixtures before acceptance.
@@ -55,7 +53,7 @@ retirement rather than being renumbered.
 | `SDK-002` | The packaged-SDK consumer emits expected TrackEvents into a lossless trace | amd64, arm64 | `SDK-001`, `SVC-002` |
 | `LIF-001` | Package removal stops services and preserves groups and operator artifacts | amd64, arm64 | `SVC-001`, `CAP-001`, `SDK-002` |
 | `LIF-002` | Purge removes package state while preserving operator artifacts | amd64, arm64 | `LIF-001` |
-| `DEL-001` | Final manifests and evidence reconcile the canonical source and both architecture packages | Delivery | All required prior cases |
+| `DEL-001` | Retired: Steps 02 and 03 own the combined source and architecture evidence | — | — |
 
 ### 3.1 Source Cases
 
@@ -175,18 +173,13 @@ and verifies that:
 - the `perfetto` group is removed; and
 - operator-owned trace artifacts retain their paths, modes, and checksums.
 
-### 3.7 Delivery Case
+### 3.7 Retired Cases
 
-`DEL-001` verifies that:
-
-- source and binary checksums consumed by all accepted results match the final
-  delivery manifest;
-- amd64 and arm64 packages were both derived from the same canonical source
-  set;
-- every required case has a pass or explicitly authorized qualification;
-- no blocker or unexplained failure remains; and
-- the delivery checksum inventory covers the canonical source package and both
-  architecture package sets.
+`DEL-001` is retired. It previously required a separate final delivery
+manifest. Steps 02 and 03 already bind each architecture package set to the
+same accepted canonical source and retain its package, installed-integration,
+trace, SDK, and lifecycle evidence. No separate combined delivery gate is
+required.
 
 ## 4. Execution Environments And Prerequisites
 
@@ -372,8 +365,6 @@ not define a second execution sequence.
 - A case and its dependants rerun after a changed shared input or contract.
 - A set of required cases passes only when every selected case is `pass` or
   has an explicitly authorized qualification.
-- Delivery acceptance requires `DEL-001`, no unresolved blocker, and no stale
-  artifact identity.
 
 ## 9. Out Of Scope
 

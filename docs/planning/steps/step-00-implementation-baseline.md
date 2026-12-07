@@ -61,7 +61,7 @@ No Debian source or binary package is accepted in this step.
   installation and validation are deferred to Step 03. No repository
   acquisition helper is added.
 - Validate the current `docs/test-contract.md` against the prerequisites and
-  check families required by Steps 01-04.
+  check families required by Steps 01-03.
 - Maintain `project-state/execution-status.md` with active step, accepted
   baseline, blockers, latest verification, next authorized action, and links
   to campaign run roots.
@@ -87,7 +87,7 @@ No Debian source or binary package is accepted in this step.
   Ubuntu 22.04 packages.
 - The installed analysis dependency is an amd64 ELF and reports the expected
   `v57.2` version.
-- The test contract defines every check family needed by Steps 01-04.
+- The test contract defines every check family needed by Steps 01-03.
 - The ledger names Step 00 as active, or another explicitly authorized
   continuation, and contains no competing current state.
 - The evidence contract uses campaign run roots rather than step-named

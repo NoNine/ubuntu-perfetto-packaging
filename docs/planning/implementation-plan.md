@@ -1,6 +1,6 @@
 # Implementation Plan: Ubuntu Perfetto Debian Packaging
 
-Status: Steps 00-03 complete; Step 04 pending
+Status: Steps 00-03 complete
 
 ## 1. Purpose
 
@@ -24,15 +24,14 @@ not separate projects.
 
 The same source package is consumed by both architecture builds. The native
 amd64 checkpoint must pass before arm64 cross-build and target acceptance
-begins. Step 04 accepts the combined artifact set; no earlier passing step
-claims final delivery.
+begins. Step 03 is the final acceptance checkpoint and completes the project.
 
 No separate project-to-step document exists. This section owns that
 relationship.
 
 ## 3. Execution Rules
 
-- Execute Steps 00 through 04 in order. No step may borrow acceptance from an
+- Execute Steps 00 through 03 in order. No step may borrow acceptance from an
   earlier architecture or from the historical project.
 - Resolve durable requirement or design changes in the PRD or packaging
   design before implementing dependent work.
@@ -70,7 +69,6 @@ relationship.
 | [01](steps/step-01-source-package.md) | Canonical source package | Checksummed and cleanly extractable Debian source-package set | Complete |
 | [02](steps/step-02-amd64-package-acceptance.md) | amd64 package acceptance | Native amd64 `.deb` files pass Debian integration and Perfetto smokes | Complete |
 | [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Cross-built arm64 `.deb` files pass the same checks on the target | Complete |
-| [04](steps/step-04-delivery-acceptance.md) | Delivery acceptance | Accepted source/binary package manifest and final handoff | Pending |
 
 ## 5. Dependency And Artifact Handoffs
 
@@ -79,8 +77,7 @@ relationship.
 | 00 | PRD and packaging design accepted; Ubuntu 22.04 amd64 builder identifiable | Prerequisite report, v57.2 analysis dependency, test contract, run-root layout, and execution ledger |
 | 01 | Step 00 complete | `out/debian-source/` canonical `.dsc`, `.orig.tar.gz`, `.debian.tar.xz`, checksum inventory, and source report |
 | 02 | Step 01 complete | amd64 `.deb` files, static package reports, installed-package smokes, traces, loss results, and purge evidence |
-| 03 | Step 02 complete | arm64 `.deb` files and the same package, service, trace, SDK, and purge evidence from the arm64 target |
-| 04 | Step 03 complete; no unresolved blocker | Final delivery manifest and checksum inventory for the source and both architecture package sets |
+| 03 | Step 02 complete | arm64 `.deb` files, the same package, service, trace, SDK, and purge evidence from the arm64 target, and the final accepted project artifact set |
 
 ## 6. Test Contract
 
@@ -144,9 +141,11 @@ documents record only results and run-root references.
 
 ## 8. Completion
 
-The plan completes when Steps 00-04 are complete, Step 04 produces one
-delivery manifest for the canonical source package and both architecture
-package sets, and every gating check passes with no unresolved blocker.
+The plan completes when Steps 00-03 are complete and every gating check passes
+with no unresolved blocker.
 
 Completion of amd64 does not complete the project. Completion requires arm64
-installed-package evidence from the exact shared source-package set.
+installed-package evidence from the exact shared source-package set. Step 03
+leaves the accepted canonical source package, both architecture package sets,
+and their campaign evidence available under the recorded output and ledger
+locations.
