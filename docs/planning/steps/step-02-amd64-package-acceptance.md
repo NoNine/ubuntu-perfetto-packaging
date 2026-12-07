@@ -123,8 +123,10 @@ manifests, loss statistics, lifecycle results, and bounded logs.
   `SRC-001`, `SRC-002`, `PKG-001`, `PKG-002`, `PKG-003`, `SVC-001`,
   `SVC-002`, `CAP-001`, `SDK-001`, `SDK-002`, `LIF-001`, and `LIF-002`
   passed.
-- Accepted campaign:
-  `0009-step-02-amd64-head-20261204T122643Z`.
+- Current cumulative-suite campaign:
+  `0016-step-02-amd64-revalidation-20261207T071713Z`.
+- The earlier `0009-step-02-amd64-head-20261204T122643Z` campaign remains
+  historical evidence for the previous PKG-003 ordering.
 - Accepted package SHA-256 values:
   - `5a89b430af8b5a0cf19502521fe2c698b955ab62b7958e90fb9370aab8cf7b8a`
     `perfetto_57.2-1_amd64.deb`;
@@ -132,3 +134,10 @@ manifests, loss statistics, lifecycle results, and bounded logs.
     `perfetto-dev_57.2-1_amd64.deb`.
 - The system and SDK traces recorded zero nonzero `data_loss`, and
   `LIF-002` restored the host to the purged package state.
+- 2026-12-07: Revalidated at `c3359413d5a4b75bc56a5d3a85aacc7f65b29873`
+  after moving `PKG-003` after `SVC-001`. The canonical source set and all
+  twelve required cases passed using the current runner. The clean amd64
+  build reproduced the accepted runtime and development package SHA-256
+  values. Both traces reported zero nonzero `data_loss`, installed units
+  matched package-extracted and expected bytes, installed command versions
+  matched the pin, and `LIF-002` left the host purged.

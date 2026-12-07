@@ -1,6 +1,6 @@
 # Step 03: arm64 Package Acceptance
 
-Status: pending
+Status: complete
 
 ## Objective
 
@@ -116,4 +116,29 @@ traces and manifests, loss statistics, purge results, and bounded logs.
 
 ## Execution Record
 
-To be recorded when this step executes.
+- 2026-12-07: Cross-built and accepted the arm64 packages at
+  `c3359413d5a4b75bc56a5d3a85aacc7f65b29873` from the unchanged canonical
+  source package. `SRC-001`, `SRC-002`, `PKG-001`, `PKG-002`, `PKG-003`,
+  `SVC-001`, `SVC-002`, `CAP-001`, `SDK-001`, `SDK-002`, `LIF-001`, and
+  `LIF-002` passed on Ubuntu 22.04 arm64.
+- Accepted campaign:
+  `0015-step-03-arm64-ad1000-final-20261207T070707Z`.
+- The clean cross-build used `dpkg-buildpackage -us -uc -b -a arm64 -d`;
+  its preflight and retained `-d` rationale are recorded in `build-report.json`.
+- Accepted arm64 package SHA-256 values:
+  - `1a5f47fdf848a3c5db988f7d39fbf6398f2494252640bf3af09dd544ae4efb9b`
+    `perfetto_57.2-1_arm64.deb`;
+  - `8fdb3a64e4943b6e3ab1ded39177fd9c60bf23cc54ee8ce2567c1543abc53210`
+    `perfetto-dev_57.2-1_arm64.deb`.
+- Installed units matched package-extracted and expected bytes;
+  `systemd-analyze` accepted both installed units; and installed command
+  versions matched the pinned revision.
+- The target used the official native arm64
+  `/usr/local/bin/trace_processor_shell`. System and SDK traces reported zero
+  nonzero `data_loss`, one SDK slice, and one SDK counter.
+- The target clock consistently reported 1970 in fresh SSH sessions and is
+  recorded in the campaign. Test execution used a corrected single-session
+  clock.
+- `LIF-002` left both packages, the `perfetto` group, and `/run/perfetto`
+  absent while preserving both operator traces. Temporary target staging was
+  removed after evidence return.
