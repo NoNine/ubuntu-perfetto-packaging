@@ -297,7 +297,6 @@ class Runner:
             json.dumps(self.environment, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        self._write_repository_state()
 
     def _validate_execution_environment(self) -> None:
         architecture = os.uname().machine
@@ -310,29 +309,6 @@ class Runner:
         if not self.trace_processor.is_file():
             raise BlockedError(
                 f"Trace Processor is unavailable: {self.trace_processor}"
-            )
-
-    def _write_repository_state(self) -> None:
-        for command, name in (
-            (["git", "rev-parse", "HEAD"], "git-head.txt"),
-            (["git", "status", "--porcelain=v1"], "git-status.txt"),
-        ):
-            result = subprocess.run(
-                command,
-                cwd=ROOT,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                timeout=30,
-                check=False,
-            )
-            if result.returncode != 0:
-                raise CaseFailure(
-                    f"cannot record repository state with {' '.join(command)}"
-                )
-            (self.run_root / name).write_text(
-                result.stdout,
-                encoding="utf-8",
             )
 
     def write_evidence_checksums(self) -> Path:

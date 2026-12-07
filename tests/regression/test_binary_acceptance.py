@@ -103,6 +103,11 @@ class ParsingTest(unittest.TestCase):
             Path("perfetto_57.2-1_arm64.deb"),
         )
 
+    def test_binary_runner_does_not_require_git(self):
+        self.assertFalse(
+            hasattr(ACCEPTANCE.Runner, "_write_repository_state")
+        )
+
 
 class LintianTest(unittest.TestCase):
     def test_lintian_warning_tag_is_extracted(self):
