@@ -24,9 +24,12 @@ are outside this repository's acceptance scope.
    acceptance suite, stable test-case identities, acceptance execution
    environments, test-tool provisioning, input binding, dependencies, result
    states, rerun behavior, and evidence requirements.
-4. Documents under `docs/discussions/` are non-normative research and
+4. [`build/README.md`](build/README.md) owns the maintained build command
+   reference. It does not define requirements, build mechanics, or acceptance
+   rules.
+5. Documents under `docs/discussions/` are non-normative research and
    discussion references. They do not override the PRD or packaging design.
-5. Source files, package metadata, generated package artifacts, installed
+6. Source files, package metadata, generated package artifacts, installed
    state, tests, and bounded runtime evidence describe current implementation
    behavior. A discrepancy must be reported rather than silently folded back
    into the intended contract.

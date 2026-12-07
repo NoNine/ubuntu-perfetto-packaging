@@ -201,6 +201,9 @@ The builder is Ubuntu 22.04 amd64 with:
 - the `aarch64-linux-gnu` compiler, linker, archive, and strip tools; and
 - approved transport access to the arm64 target for Step 03.
 
+The builder executes `SRC-001` and `SRC-002`. Their hashed results are carried
+in each architecture campaign run root.
+
 ### 4.2 Installed amd64 Environment
 
 The installed-validation environment is clean Ubuntu 22.04 amd64 with:
@@ -231,6 +234,8 @@ The target is Ubuntu 22.04 arm64 with:
 - the native `v57.2` Trace Processor defined in Section 4.5;
 - approved transfer and command access from the amd64 workstation; and
 - the capacity to run the bounded deterministic capture workload.
+
+The target does not require a repository checkout.
 
 ### 4.4 Analysis Environment
 

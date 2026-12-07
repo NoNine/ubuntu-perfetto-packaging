@@ -1,26 +1,56 @@
-# Build Interfaces
+# Build Guide
 
-This directory contains the package workflow entry point and its operational
-documentation. Requirements, validation gates, and evidence rules remain owned
-by the [PRD](../docs/prd.md), [packaging design](../docs/ubuntu-perfetto-packaging-design.md),
-[implementation plan](../docs/planning/implementation-plan.md), and
+This guide documents the source-package and binary-package build commands.
+Durable build mechanics are owned by the
+[Ubuntu Perfetto packaging design](../docs/ubuntu-perfetto-packaging-design.md).
+Builder prerequisites are owned by the
 [test contract](../docs/test-contract.md).
 
-## Package Commands
+## Install Build Prerequisites
 
-Generate the canonical source package:
+Run the following commands on the Ubuntu 22.04 amd64 builder. They install the
+native packages needed for source generation, package builds, and build
+validation:
 
 ```bash
-python3 build/package.py source --out-dir out/debian-source \
-  [--archive-path PATH | --refresh-source-archive] [--no-clobber]
+sudo apt update
+sudo apt install \
+  build-essential ca-certificates curl debhelper dpkg-dev file \
+  generate-ninja git libprotoc-dev lintian ninja-build pandoc \
+  pkg-config protobuf-compiler python3 systemd unzip xz-utils zlib1g-dev
 ```
 
-The source command trusts successful `dpkg-source -b` output, requires the
-exact owned inventory, and records the canonical artifact hashes before
-publishing anything. Independent manifest verification and clean extraction
-belong to `SRC-001` and `SRC-002`. An absent output directory is created. An
-existing output path must be a directory. By default, the command replaces
-only its owned files:
+For an arm64 cross-build, also install the target architecture and compiler
+toolchain:
+
+```bash
+sudo dpkg --add-architecture arm64
+sudo apt update
+sudo apt install \
+  g++-aarch64-linux-gnu gcc-aarch64-linux-gnu \
+  libprotobuf-dev:arm64 libprotoc-dev:arm64 zlib1g-dev:arm64
+```
+
+Check the local builder after installing these packages:
+
+```bash
+python3 tools/prereq_probe.py
+```
+
+Tracefs, `perf_event_paranoid=2`, and the externally supplied
+`/usr/local/bin/trace_processor_shell` are validation-environment
+prerequisites. The commands above do not install or configure them; see the
+[test contract](../docs/test-contract.md).
+
+## Source Package
+
+Run from the repository root:
+
+```bash
+python3 build/package.py source --out-dir out/debian-source
+```
+
+`--out-dir` is required. The command writes this owned set:
 
 ```text
 perfetto_<version>.dsc
@@ -30,99 +60,131 @@ source-report.json
 CHECKSUMS.sha256
 ```
 
-Unrelated files are preserved. `--no-clobber` fails with status 1 before any
-change when an owned file already exists. Symlinks and non-regular files at
-owned paths are conflicts in either mode.
+Source options:
 
-By default, the command verifies and reuses the pinned upstream archive at
-`out/downloads/source/<project>-<commit>.tar.gz`. The cache entry must be a
-regular, non-symlink file matching the size and SHA-256 in
-[`perfetto-pin.json`](perfetto-pin.json). A missing entry is downloaded to a
-unique temporary file in that directory, verified, and atomically renamed. An
-invalid entry fails the command; `--refresh-source-archive` intentionally
-downloads a replacement. `--archive-path PATH` instead verifies and uses a
-preloaded archive without reading or populating the cache. The two options are
-mutually exclusive.
+- `--archive-path PATH` uses a preloaded archive verified against the pin.
+- `--refresh-source-archive` replaces the cached pinned archive.
+- `--no-clobber` fails if an owned output already exists.
 
-The cached upstream archive is builder-local, disposable state. It is not the
-canonical Debian `.orig.tar.gz` generated from the verified source tree and
-published under `out/debian-source/`.
+`--archive-path` and `--refresh-source-archive` are mutually exclusive.
 
-Build a target from the canonical source directory:
+## Binary Packages
+
+Run from the repository root:
 
 ```bash
 python3 build/package.py build --target linux-amd64 \
-  --source-dir out/debian-source [--clean]
-python3 build/package.py build --target linux-arm64 \
-  --source-dir out/debian-source [--clean]
+  --source-dir out/debian-source
 ```
-
-`--source-dir` identifies the directory containing
-`perfetto_57.2-1.dsc`, not an extracted source tree.
-
-The upstream Perfetto identity is defined only by
-[`perfetto-pin.json`](perfetto-pin.json). Debian source names, versions, and
-Build-Depends are read independently from the packaging tree under
-`build/package/debian/`.
-
-Both target commands are implemented. Each target uses a persistent workspace
-under `out/<target>/debian/build/` containing the extracted source tree,
-GN/Ninja state, and a `source.sha256` marker. A matching marker reuses the
-workspace with `dpkg-buildpackage -nc -us -uc -b`; a missing or mismatched
-marker, invalid extracted metadata, or `--clean` performs a clean extraction
-and build. Toolchain or dependency changes require `--clean`.
-
-The arm64 target uses the design-owned cross command
-`dpkg-buildpackage -us -uc -b -a arm64 -d`. Its preflight validates the native
-Build-Depends, enabled arm64 architecture, required target development
-libraries, `aarch64-linux-gnu` compiler commands, and a compiled AArch64 probe.
-The resulting `build-report.json` records those checks and the explicit reason
-the unmodified `dpkg-checkbuilddeps -a arm64` path is not used.
-
-The build checks the declared Build-Depends, removes previous expected package
-outputs, requires the expected `.deb`, `.buildinfo`, and `.changes` files, and
-publishes only that owned set. Successful Debian tooling is authoritative for
-the internal metadata in those files; package architecture, dependency, and
-version qualification belongs to `PKG-002`. A failed build does not replace
-the previous owned output files. `build-report.json` records the selected
-clean or incremental build mode. Auto-generated debug-symbol packages are
-disabled because they are not part of the binary deliverable.
-
-## Package Acceptance
-
-`tests/acceptance/run_binary_package.py` executes the binary-package cases
-selected by a step on the current amd64 or arm64 environment. It stages the
-exact package artifacts under a campaign run root, records input and
-environment manifests, writes one result and bounded log per case, and
-produces `EVIDENCE-CHECKSUMS.sha256`. The runner invokes
-`/usr/local/bin/trace_processor_shell`, installed from the architecture-native
-official Perfetto release asset.
 
 ```bash
-python3 tests/acceptance/run_binary_package.py \
-  --target amd64 \
-  --source-dir out/debian-source \
-  --package-dir out/linux-amd64/debian/dist \
-  --run-root <campaign-run-root>
+python3 build/package.py build --target linux-arm64 \
+  --source-dir out/debian-source
 ```
 
-Omit `--case` to run all binary cases in dependency order, or repeat `--case`
-with a case ID for a dependency-aware rerun. The source runner must first
-produce `SRC-001` and `SRC-002` results in the same run root.
+`--target` and `--source-dir` are required. `--source-dir` is the directory
+containing the canonical `.dsc`; it is not an extracted source tree.
+`--clean` discards the target build workspace before building.
+
+The expected binary artifacts are:
+
+```text
+perfetto_<version>_<architecture>.deb
+perfetto-dev_<version>_<architecture>.deb
+perfetto_<version>_<architecture>.buildinfo
+perfetto_<version>_<architecture>.changes
+```
 
 ## Output Layout
 
 ```text
-out/debian-source/                 canonical .dsc and referenced files
-out/downloads/source/              verified upstream archive cache
-out/linux-amd64/debian/build/      persistent amd64 source and GN/Ninja cache
-out/linux-amd64/debian/dist/       amd64 packages, changes, buildinfo, report
-out/linux-arm64/debian/build/      persistent arm64 source and GN/Ninja cache
-out/linux-arm64/debian/dist/       cross-built arm64 binary-package outputs
-/usr/local/bin/trace_processor_shell  native v57.2 acceptance analysis tool
+out/debian-source/                 canonical source package
+out/downloads/source/              pinned upstream archive cache
+out/linux-amd64/debian/build/      amd64 build workspace
+out/linux-amd64/debian/dist/       amd64 binary artifacts
+out/linux-arm64/debian/build/      arm64 build workspace
+out/linux-arm64/debian/dist/       arm64 binary artifacts
 ```
 
-`out/` contains disposable working artifacts. The target build directories are
-builder-owned caches and may be removed safely with `--clean`; no build
-directory content is acceptance evidence. Acceptance evidence belongs under the
-sequence-stamped campaign roots defined by the implementation plan.
+`out/` contains disposable build output. The target build workspaces can be
+discarded with `--clean`.
+
+## Install And Enable Services
+
+Install the exact packages built for the target architecture. For the current
+Perfetto 57.2-1 pin on Ubuntu 22.04 amd64:
+
+```bash
+sudo apt install \
+  ./out/linux-amd64/debian/dist/perfetto_57.2-1_amd64.deb \
+  ./out/linux-amd64/debian/dist/perfetto-dev_57.2-1_amd64.deb
+```
+
+`perfetto-dev` is only needed when compiling SDK consumers; omit it for a
+runtime-only deployment. For arm64, transfer the exact arm64 `.deb` files to
+the arm64 target and use their target-local paths in the same command.
+
+Installation leaves both units inactive and disabled. Enable the broker before
+the probes, and wait for service and socket readiness between the two commands:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now traced.service
+
+# Wait for traced.service and /run/perfetto/traced-consumer.sock.
+sudo systemctl enable --now traced-probes.service
+
+systemctl --no-pager --full status traced.service traced-probes.service
+perfetto --query
+```
+
+## Basic System Capture
+
+Run the capture as an account authorized to use the consumer socket. Package
+installation creates the `perfetto` group but does not add existing accounts to
+it. If needed, add the current account and start a new login session so the
+group membership applies:
+
+```bash
+sudo usermod -aG perfetto "$USER"
+```
+
+With both services active, capture five seconds of scheduler switches:
+
+```bash
+perfetto --txt --config - \
+  --out "$HOME/perfetto-system.pftrace" <<'EOF'
+buffers {
+  size_kb: 4096
+  fill_policy: RING_BUFFER
+}
+
+data_sources {
+  config {
+    name: "linux.ftrace"
+    target_buffer: 0
+    ftrace_config {
+      ftrace_events: "sched/sched_switch"
+    }
+  }
+}
+
+duration_ms: 5000
+flush_period_ms: 1000
+EOF
+
+ls -lh "$HOME/perfetto-system.pftrace"
+```
+
+The capture completes automatically after five seconds. Treat the resulting
+trace as sensitive diagnostic data and keep it local.
+
+To inspect the capture, open <https://ui.perfetto.dev/> and select **Open trace
+file**, then choose:
+
+```text
+~/perfetto-system.pftrace
+```
+
+For UI navigation and trace-loading details, follow the
+[official Perfetto UI guide](https://perfetto.dev/docs/visualization/perfetto-ui).

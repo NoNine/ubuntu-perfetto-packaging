@@ -9,7 +9,8 @@ by the [PRD](../prd.md) and
 [Ubuntu Perfetto packaging design](../ubuntu-perfetto-packaging-design.md).
 The PRD owns required outcomes; the packaging design owns durable package,
 pin, service, build, and validation contracts. This plan owns work order,
-entry and exit gates, runnable commands, handoffs, and checkpoint evidence.
+entry and exit gates, runnable commands, handoffs, and checkpoint evidence. The
+[build guide](../../build/README.md) owns the build command surface.
 
 The project at `5093f970` on the old `master` branch is historical reference
 evidence only. Its source, commands, artifacts, tests, and results do not
