@@ -35,7 +35,7 @@ No Debian source or binary package is accepted in this step.
   - bounded checkpoint evidence in the sequence-stamped campaign run roots
     defined by the
     [implementation plan's Evidence Rules](../implementation-plan.md#7-evidence-rules).
-- Add `project-state/tools/new-run-root.sh` with the `--campaign <slug>` and
+- Add the tracked `tools/new-run-root.sh` with the `--campaign <slug>` and
   `--dry-run` behavior defined by the Evidence Rules.
 - Define the package command interface:
 

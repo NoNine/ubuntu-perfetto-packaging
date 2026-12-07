@@ -346,7 +346,7 @@ be recorded.
 Before executing a step's required cases:
 
 1. Allocate a new campaign run root with
-   `project-state/tools/new-run-root.sh`.
+   [`tools/new-run-root.sh`](../tools/new-run-root.sh).
 2. Verify the execution prerequisites for the case targets and stop with a
    `blocked` result when a required prerequisite is unavailable.
 3. Record every acceptance input and its SHA-256 in the input manifest.

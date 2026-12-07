@@ -114,9 +114,9 @@ name, and `<stamp>` is the UTC campaign start time. A rerun receives a new
 sequence and timestamp and must not reuse or append to an earlier campaign's
 run root.
 
-Step 00 adds `project-state/tools/new-run-root.sh --campaign <slug>` with a
-`--dry-run` preview. The allocator selects the largest existing sequence plus
-one, generates the UTC timestamp, and refuses to overwrite an existing root.
+The tracked `tools/new-run-root.sh --campaign <slug>` helper provides a
+`--dry-run` preview. It selects the largest existing sequence plus one,
+generates the UTC timestamp, and refuses to overwrite an existing root.
 
 Run logs and acceptance artifacts are colocated in the run root. Working
 output under `out/` remains disposable and is not evidence. Link each run root
