@@ -108,6 +108,28 @@ class ParsingTest(unittest.TestCase):
             hasattr(ACCEPTANCE.Runner, "_write_repository_state")
         )
 
+    def test_installed_package_validation_follows_svc_001(self):
+        self.assertEqual(
+            ACCEPTANCE.DEPENDENCIES["SVC-001"],
+            ("PKG-001", "PKG-002"),
+        )
+        self.assertEqual(
+            ACCEPTANCE.DEPENDENCIES["PKG-003"],
+            ("SVC-001",),
+        )
+        self.assertLess(
+            ACCEPTANCE.CASES.index("SVC-001"),
+            ACCEPTANCE.CASES.index("PKG-003"),
+        )
+        self.assertLess(
+            ACCEPTANCE.CASES.index("PKG-003"),
+            ACCEPTANCE.CASES.index("SVC-002"),
+        )
+        source = MODULE_PATH.read_text(encoding="utf-8")
+        self.assertIn('Path("/lib/systemd/system")', source)
+        self.assertIn("installed-version-", source)
+        self.assertNotIn("mount -t", source)
+
 
 class LintianTest(unittest.TestCase):
     def test_lintian_warning_tag_is_extracted(self):

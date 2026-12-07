@@ -40,8 +40,9 @@ on the supported Ubuntu 22.04 arm64 target.
   dependencies for arm64 correctness.
 - Transfer the exact arm64 `.deb` files and checksum inventory to the target
   using the approved transport.
-- Install the exact packages on the target and run the same service, socket,
-  system-trace, SDK, and purge checks used by Step 02.
+- Install the exact packages on the target, then run the same installed unit,
+  command-version, service, socket, system-trace, SDK, and purge checks used
+  by Step 02.
 - Finalize traces on the target. Analyze them there with the native `v57.2`
   Trace Processor installed at `/usr/local/bin/trace_processor_shell`, and
   record architecture, OS, kernel, producer, config, and loss metadata.
@@ -75,8 +76,9 @@ is accepted.
 2. **Build:** one command produces source-derived arm64 `.deb` files.
 3. **Static acceptance:** binary packages are arm64-only and match the source
    and package contracts.
-4. **Target integration:** the exact packages install, start, and expose the
-   expected services and sockets.
+4. **Target integration:** the exact packages install; installed units and
+   command versions pass validation; and services expose the expected
+   sockets.
 5. **Target smokes:** system and SDK traces contain expected evidence with
    zero nonzero `data_loss`.
 6. **Lifecycle and transfer:** purge behavior passes and all evidence is

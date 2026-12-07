@@ -53,8 +53,8 @@ TARGET_DATA = {
 CASES = (
     "PKG-001",
     "PKG-002",
-    "PKG-003",
     "SVC-001",
+    "PKG-003",
     "SVC-002",
     "CAP-001",
     "SDK-001",
@@ -66,8 +66,8 @@ CASES = (
 DEPENDENCIES = {
     "PKG-001": ("SRC-001",),
     "PKG-002": ("SRC-001",),
-    "PKG-003": ("PKG-001",),
-    "SVC-001": ("PKG-001", "PKG-002", "PKG-003"),
+    "PKG-003": ("SVC-001",),
+    "SVC-001": ("PKG-001", "PKG-002"),
     "SVC-002": ("SVC-001",),
     "CAP-001": ("SVC-002",),
     "SDK-001": ("PKG-001", "PKG-002"),
@@ -954,24 +954,6 @@ class Runner:
                 or "Library rpath: [/usr/lib/perfetto]" in dynamic,
                 "/usr/lib/perfetto",
             )
-            library_path = str(runtime_root / "usr/lib/perfetto")
-            for command_name in ("perfetto", "traced", "traced_probes"):
-                command_path = (
-                    runtime_root / "usr/bin" / command_name
-                    if command_name == "perfetto"
-                    else runtime_root / "usr/sbin" / command_name
-                )
-                result = self.command(
-                    [str(command_path), "--version"],
-                    timeout=30,
-                    env={"LD_LIBRARY_PATH": library_path},
-                )
-                self.assert_true(
-                    context,
-                    f"version-{command_name}",
-                    f"Perfetto v{self.build_report['pin']['upstream_version']}" in result.output,
-                    result.output.strip(),
-                )
             self.assert_true(
                 context,
                 "pin-identity",
@@ -1040,80 +1022,69 @@ class Runner:
         with tempfile.TemporaryDirectory(prefix="perfetto-pkg003-") as work:
             root = Path(work)
             runtime_root = root / "runtime"
-            overlay_upper = root / "overlay-upper"
-            overlay_work = root / "overlay-work"
-            overlay_upper.mkdir()
-            overlay_work.mkdir()
             self.extract_deb(self.runtime_deb, runtime_root)
-            # Expose the exact ExecStart binaries at their absolute paths in a
-            # private mount namespace, without installing or changing the host.
-            verify_script = """
-set -e
-mount --make-rprivate /
-mount -t overlay overlay \
-  -o "lowerdir=/usr/sbin,upperdir=$1/overlay-upper,workdir=$1/overlay-work" \
-  /usr/sbin
-/bin/cp "$1/runtime/usr/sbin/traced" /usr/sbin/traced
-/bin/cp "$1/runtime/usr/sbin/traced_probes" /usr/sbin/traced_probes
-/bin/chmod 0755 /usr/sbin/traced /usr/sbin/traced_probes
-exec /usr/bin/systemd-analyze verify \
-  "$1/runtime/lib/systemd/system/traced.service" \
-  "$1/runtime/lib/systemd/system/traced-probes.service"
-""".strip()
-            try:
-                verify = self.sudo(
-                    [
-                        "unshare",
-                        "--mount",
-                        "/bin/bash",
-                        "-c",
-                        verify_script,
-                        "perfetto-systemd-verify",
-                        str(root),
-                    ],
-                    timeout=120,
-                )
-            finally:
-                self.sudo(
-                    ["rm", "-rf", str(overlay_upper), str(overlay_work)],
-                    check=False,
-                    timeout=60,
-                )
-            self.assert_true(
-                context,
-                "systemd-unit-syntax",
-                "traced.service" not in verify.output
-                or not any(
-                    line.startswith("traced.service:")
-                    or line.startswith("traced-probes.service:")
-                    for line in verify.output.splitlines()
-                ),
-                "both package-owned units accepted by systemd-analyze",
-            )
-            expected_units = {
-                runtime_root / "lib/systemd/system/traced.service": (
-                    BUILD_DIR / "package" / "debian" / "traced.service"
-                ),
-                runtime_root / "lib/systemd/system/traced-probes.service": (
-                    BUILD_DIR / "package" / "debian" / "traced-probes.service"
-                ),
+            unit_names = ("traced.service", "traced-probes.service")
+            installed_units = {
+                name: Path("/lib/systemd/system") / name
+                for name in unit_names
             }
+            packaged_units = {
+                name: runtime_root / "lib/systemd/system" / name
+                for name in unit_names
+            }
+            expected_units = {
+                name: BUILD_DIR / "package" / "debian" / name
+                for name in unit_names
+            }
+            exact_units = all(
+                installed_units[name].read_bytes()
+                == packaged_units[name].read_bytes()
+                == expected_units[name].read_bytes()
+                for name in unit_names
+            )
             self.assert_true(
                 context,
                 "unit-exact-contract",
-                all(
-                    path.read_bytes() == expected.read_bytes()
-                    for path, expected in expected_units.items()
-                ),
-                "both units match the packaging contract",
+                exact_units,
+                "installed, package-extracted, and expected units match",
             )
-            for path in expected_units:
-                text = path.read_text(encoding="utf-8")
+            for name in unit_names:
+                text = installed_units[name].read_text(encoding="utf-8")
                 self.assert_true(
                     context,
-                    f"restart-policy-{path.name}",
+                    f"restart-policy-{name}",
                     "Restart=on-failure" in text and "RestartSec=2s" in text,
                     "on-failure with 2s delay",
+                )
+            verify = self.command(
+                [
+                    "systemd-analyze",
+                    "verify",
+                    *(str(installed_units[name]) for name in unit_names),
+                ],
+                timeout=120,
+            )
+            self.assert_true(
+                context,
+                "systemd-unit-syntax",
+                verify.returncode == 0,
+                "installed units accepted by systemd-analyze",
+            )
+            for command_name, command_path in (
+                ("perfetto", Path("/usr/bin/perfetto")),
+                ("traced", Path("/usr/sbin/traced")),
+                ("traced_probes", Path("/usr/sbin/traced_probes")),
+            ):
+                version = self.command(
+                    [str(command_path), "--version"],
+                    timeout=30,
+                )
+                self.assert_true(
+                    context,
+                    f"installed-version-{command_name}",
+                    f"Perfetto v{self.build_report['pin']['upstream_version']}"
+                    in version.output,
+                    version.output.strip(),
                 )
             self.record_artifact(context, self.runtime_deb, kind="binary-package")
             self.record_artifact(context, self.dev_deb, kind="binary-package")

@@ -47,8 +47,8 @@ retirement rather than being renumbered.
 | `SRC-002` | Clean extraction reproduces the expected source and Debian tree | Source, amd64, arm64 | `SRC-001` |
 | `PKG-001` | Runtime and development package layout and ownership are correct | amd64, arm64 | `SRC-001` |
 | `PKG-002` | Architecture, ABI, dependency, and version metadata are correct | amd64, arm64 | `SRC-001` |
-| `PKG-003` | Lintian, exact unit contracts, and systemd-unit validation pass | amd64, arm64 | `PKG-001` |
-| `SVC-001` | Clean install, explicit enablement, and orderly restart behave correctly | amd64, arm64 | `PKG-001`, `PKG-002`, `PKG-003` |
+| `PKG-003` | Installed units, command versions, Lintian, and systemd validation pass | amd64, arm64 | `SVC-001` |
+| `SVC-001` | Clean install, explicit enablement, and orderly restart behave correctly | amd64, arm64 | `PKG-001`, `PKG-002` |
 | `SVC-002` | Service identities, hardening, sockets, and access boundaries are correct | amd64, arm64 | `SVC-001` |
 | `CAP-001` | Installed services produce a usable scheduler capture with zero nonzero `data_loss` | amd64, arm64 | `SVC-002` |
 | `SDK-001` | A consumer builds using only installed `perfetto-dev` metadata | amd64, arm64 | `PKG-001`, `PKG-002` |
@@ -99,11 +99,12 @@ that the identity metadata declares exactly `g perfetto -`.
 
 `PKG-003` verifies:
 
-- both units match the design-owned unit contracts, including
+- installed units are byte-for-byte equal to the units extracted from the
+  exact runtime package and the design-owned expected units, including
   `Restart=on-failure` and `RestartSec=2s` for both services;
 - `lintian` reports no errors or unexplained exceptions;
-- both packaged units pass `systemd-analyze verify`; and
-- packaged command versions match the pinned revision.
+- both installed units pass `systemd-analyze verify`; and
+- installed runtime command versions match the pinned revision.
 
 ### 3.3 Installed Integration Cases
 

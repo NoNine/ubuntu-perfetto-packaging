@@ -34,9 +34,12 @@ packages.
   `perfetto-dev_57.2-1_amd64.deb`, `.buildinfo`, and `.changes`.
 - Record the source-package checksum consumed by the build and all generated
   binary-package checksums.
-- Run package-static checks for layout, file ownership, dependencies,
-  architecture, Lintian, packaged versions, and systemd-unit syntax.
+- Run pre-install checks for layout, file ownership, dependencies,
+  architecture, and Lintian.
 - Install the exact `.deb` files on the amd64 validation host.
+- Verify installed and package-extracted unit bytes against the design-owned
+  units, validate both installed units with `systemd-analyze`, and execute the
+  installed command versions.
 - Verify services remain inactive and disabled after installation, then
   explicitly enable and start them.
 - Verify service health, producer registration, account/group state, socket
@@ -70,11 +73,14 @@ is accepted.
 ## Runnable Checkpoints
 
 1. **Build:** one command produces amd64 source-derived binary packages.
-2. **Static acceptance:** all package contracts pass before installation.
-3. **Installed integration:** service and socket checks pass on a clean host.
-4. **Perfetto smokes:** system and SDK traces contain expected data with zero
+2. **Pre-install acceptance:** package layout, architecture, and Lintian
+   checks pass.
+3. **Installed package acceptance:** installed units and command versions
+   match the package and design contracts.
+4. **Installed integration:** service and socket checks pass on a clean host.
+5. **Perfetto smokes:** system and SDK traces contain expected data with zero
    nonzero `data_loss`.
-5. **Lifecycle:** remove and purge preserve operator artifacts and remove
+6. **Lifecycle:** remove and purge preserve operator artifacts and remove
    package state as designed.
 
 ## Verification And Exit Criteria

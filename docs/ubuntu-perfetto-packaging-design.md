@@ -663,10 +663,8 @@ Before installation, verify:
 - package architecture metadata;
 - dynamic and static dependency closure;
 - no foreign-architecture binaries;
-- the exact packaged unit and sysusers contracts in Section 7;
+- the packaged unit and sysusers bytes in Section 7;
 - `lintian` errors or unexplained exceptions;
-- `systemd-analyze verify` for both units;
-- expected packaged tool versions.
 
 ### 9.2 Install, Service, And Socket Smoke
 
@@ -674,6 +672,10 @@ Install the exact runtime and development packages on a clean Ubuntu 22.04
 environment, then verify:
 
 - both units are inactive and disabled immediately after installation;
+- installed units are byte-for-byte equal to the units extracted from the
+  exact runtime package and the design-owned expected units;
+- both installed units pass `systemd-analyze verify`;
+- installed runtime commands report the pinned Perfetto revision;
 - explicit enablement makes both units active;
 - a clean stop and start preserves the probes-before-broker and
   broker-before-probes order;
