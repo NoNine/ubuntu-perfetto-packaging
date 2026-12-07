@@ -55,10 +55,11 @@ No Debian source or binary package is accepted in this step.
   `:arm64` dependency gaps are deferred to Step 03.
 - Do not give the probe a target, SSH, installation, mount, sysctl, or policy
   modification interface.
-- Document the versioned analysis dependency in `docs/test-contract.md`. It is
-  the official Perfetto `v57.2` `linux-amd64.zip` release asset, with
-  `linux-amd64/trace_processor_shell` staged under
-  `out/tooling/perfetto-v57.2/`. No repository acquisition helper is added.
+- Document the architecture-native versioned analysis dependencies in
+  `docs/test-contract.md`. Step 00 validates the official amd64
+  `trace_processor_shell` at `/usr/local/bin/trace_processor_shell`; arm64
+  installation and validation are deferred to Step 03. No repository
+  acquisition helper is added.
 - Validate the current `docs/test-contract.md` against the prerequisites and
   check families required by Steps 01-04.
 - Maintain `project-state/execution-status.md` with active step, accepted
@@ -73,8 +74,9 @@ No Debian source or binary package is accepted in this step.
 
 1. **Prerequisite probe:** read-only command reports all required builder,
    source, and deferred Step 03 prerequisites without modifying policy.
-2. **Analysis tooling:** operator provisioning stages the `v57.2` Trace
-   Processor, and the local probe validates it.
+2. **Analysis tooling:** operator provisioning installs the `v57.2` Trace
+   Processor at `/usr/local/bin/trace_processor_shell`, and the local probe
+   validates it.
 3. **Planning baseline:** test-contract declarations and execution-ledger
    entries validate without running package acceptance.
 
@@ -83,7 +85,7 @@ No Debian source or binary package is accepted in this step.
 - The new implementation layout and command interface are unambiguous.
 - The amd64 builder can run ordinary build commands and access required
   Ubuntu 22.04 packages.
-- The staged analysis dependency is an amd64 ELF and reports the expected
+- The installed analysis dependency is an amd64 ELF and reports the expected
   `v57.2` version.
 - The test contract defines every check family needed by Steps 01-04.
 - The ledger names Step 00 as active, or another explicitly authorized
@@ -99,7 +101,7 @@ The handoff contains:
 - prerequisite report and bounded log;
 - test-contract revision;
 - ledger and AGENTS evidence rules;
-- analysis dependency version and staged path;
+- analysis dependency version and installed path;
 - source and architecture output paths.
 
 ## Evidence

@@ -71,6 +71,38 @@ class ParsingTest(unittest.TestCase):
         compile(ACCEPTANCE.SOCKET_CONNECT_CODE, "<socket-probe>", "exec")
         self.assertNotIn("inputs", ACCEPTANCE.SOCKET_CONNECT_CODE)
 
+    def test_analysis_tool_uses_system_install_path(self):
+        self.assertEqual(
+            ACCEPTANCE.DEFAULT_TRACE_PROCESSOR,
+            Path("/usr/local/bin/trace_processor_shell"),
+        )
+
+    def test_architecture_profiles_match_debian_payloads(self):
+        self.assertEqual(
+            ACCEPTANCE.TARGET_DATA["amd64"]["build_target"],
+            "linux-amd64",
+        )
+        self.assertEqual(
+            ACCEPTANCE.TARGET_DATA["arm64"]["build_target"],
+            "linux-arm64",
+        )
+        self.assertEqual(
+            ACCEPTANCE.TARGET_DATA["arm64"]["elf_marker"],
+            "ARM aarch64",
+        )
+
+    def test_selected_deb_uses_requested_architecture(self):
+        runner = ACCEPTANCE.Runner.__new__(ACCEPTANCE.Runner)
+        runner.target = "arm64"
+        runner.package_copies = {
+            "runtime": Path("perfetto_57.2-1_arm64.deb"),
+            "dev": Path("perfetto-dev_57.2-1_arm64.deb"),
+        }
+        self.assertEqual(
+            runner.selected_deb("perfetto"),
+            Path("perfetto_57.2-1_arm64.deb"),
+        )
+
 
 class LintianTest(unittest.TestCase):
     def test_lintian_warning_tag_is_extracted(self):

@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import sys
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,12 +60,62 @@ class BuildExecutionTest(unittest.TestCase):
             ],
         )
 
-    def test_unimplemented_target_is_rejected(self):
-        with self.assertRaisesRegex(
-            MODEL.BinaryPackageError,
-            "implemented in Step 03",
-        ):
-            BUILD.preflight_target(MODEL.target_for("linux-arm64"))
+    def test_cross_dependency_check_records_host_and_cross_preflight(self):
+        target = MODEL.target_for("linux-arm64")
+        with tempfile.TemporaryDirectory() as work:
+            source_tree = Path(work)
+            host_check = subprocess.CompletedProcess(
+                ["dpkg-checkbuilddeps"],
+                0,
+                stdout="",
+                stderr="",
+            )
+            cross = {
+                "foreign_architectures": ["arm64"],
+                "packages": [],
+            }
+            with (
+                mock.patch.object(
+                    BUILD,
+                    "run_checked",
+                    return_value=host_check,
+                ) as run,
+                mock.patch.object(
+                    BUILD,
+                    "cross_build_preflight",
+                    return_value=cross,
+                ) as preflight,
+            ):
+                result = BUILD.check_build_dependencies(source_tree, target)
+            run.assert_called_once_with(
+                ["dpkg-checkbuilddeps"],
+                cwd=source_tree,
+                timeout=120,
+            )
+            preflight.assert_called_once_with(source_tree)
+            self.assertEqual(result["mode"], "cross")
+            self.assertEqual(result["host_command"], "dpkg-checkbuilddeps")
+            self.assertEqual(result["foreign_architectures"], ["arm64"])
+
+    def test_cross_preflight_requires_foreign_architecture(self):
+        with tempfile.TemporaryDirectory() as work:
+            source_tree = Path(work)
+            result = subprocess.CompletedProcess(
+                ["dpkg"],
+                0,
+                stdout="",
+                stderr="",
+            )
+            with mock.patch.object(
+                BUILD,
+                "run_checked",
+                return_value=result,
+            ):
+                with self.assertRaisesRegex(
+                    MODEL.BinaryPackageError,
+                    "arm64 must be enabled",
+                ):
+                    BUILD.cross_build_preflight(source_tree)
 
 
 class ArtifactCollectionTest(unittest.TestCase):

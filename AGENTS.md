@@ -18,12 +18,12 @@ are outside this repository's acceptance scope.
    success criteria, and non-goals.
 2. [`docs/ubuntu-perfetto-packaging-design.md`](docs/ubuntu-perfetto-packaging-design.md)
    owns the pinned revision, source-package layout, binary-package layout,
-   build mechanics, Debian-specific runtime behavior, and package-validation
-   design.
+   build mechanics, Debian-specific runtime behavior, runtime prerequisites,
+   and package-validation requirements.
 3. [`docs/test-contract.md`](docs/test-contract.md) owns the cumulative
-   acceptance suite, stable test-case identities, execution prerequisites,
-   input binding, dependencies, result states, rerun behavior, and evidence
-   requirements.
+   acceptance suite, stable test-case identities, acceptance execution
+   environments, test-tool provisioning, input binding, dependencies, result
+   states, rerun behavior, and evidence requirements.
 4. Documents under `docs/discussions/` are non-normative research and
    discussion references. They do not override the PRD or packaging design.
 5. Source files, package metadata, generated package artifacts, installed

@@ -77,9 +77,9 @@ output=$(python3 "$package" build --target linux-arm64 \
   --source-dir "$work/source" --clean 2>&1)
 status=$?
 set -e
-[[ "$status" -eq 3 ]] || check_fail "arm64 build stub returned $status, expected 3"
-[[ "$output" == *"implemented in Step 03"* ]] ||
-  check_fail "arm64 build stub did not identify Step 03"
+[[ "$status" -eq 1 ]] || check_fail "arm64 missing-source build returned $status, expected 1"
+[[ "$output" == *"source directory not found"* ]] ||
+  check_fail "arm64 build did not report the missing source directory"
 
 if [[ "$fail" -ne 0 ]]; then
   exit 1

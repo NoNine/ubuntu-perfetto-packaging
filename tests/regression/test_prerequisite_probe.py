@@ -24,7 +24,7 @@ class ProbeContractTest(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(PROBE.main(["--version"]), 0)
-        self.assertIn("prereq_probe.py 4", output.getvalue())
+        self.assertIn("prereq_probe.py 5", output.getvalue())
 
         parser = PROBE.parse_args
         with redirect_stderr(io.StringIO()):
@@ -76,7 +76,7 @@ class ProbeContractTest(unittest.TestCase):
             PROBE.write_report(report, findings, "deadbeef")
             text = report.read_text(encoding="utf-8")
         self.assertIn('"result": "blocked"', text)
-        self.assertIn('"probe_version": 4', text)
+        self.assertIn('"probe_version": 5', text)
         self.assertNotIn("schema", text.lower())
         self.assertNotIn("remediation", text.lower())
 
@@ -86,8 +86,8 @@ class ProbeContractTest(unittest.TestCase):
             "assets": [
                 {
                     "name": PROBE.ANALYSIS_ASSET_NAME,
-                    "size": 1,
-                    "digest": "sha256:" + "0" * 64,
+                    "size": PROBE.ANALYSIS_ASSET_SIZE,
+                    "digest": PROBE.ANALYSIS_ASSET_DIGEST,
                 }
             ],
         }
@@ -109,8 +109,38 @@ class ProbeContractTest(unittest.TestCase):
             if finding.check == "source.analysis_asset"
         )
         self.assertEqual(asset.status, PROBE.PASS)
-        self.assertEqual(asset.observed["asset_size"], 1)
-        self.assertEqual(asset.observed["asset_digest"], "sha256:" + "0" * 64)
+        self.assertEqual(asset.observed["asset_size"], PROBE.ANALYSIS_ASSET_SIZE)
+        self.assertEqual(asset.observed["asset_digest"], PROBE.ANALYSIS_ASSET_DIGEST)
+
+    def test_analysis_asset_validation_rejects_wrong_digest(self):
+        release = {
+            "tag_name": PROBE.PERFETTO_TAG,
+            "assets": [
+                {
+                    "name": PROBE.ANALYSIS_ASSET_NAME,
+                    "size": PROBE.ANALYSIS_ASSET_SIZE,
+                    "digest": "sha256:" + "0" * 64,
+                }
+            ],
+        }
+
+        def fetch(url):
+            if url == PROBE.PERFETTO_COMMIT_API:
+                return 200, {"sha": PROBE.PERFETTO_COMMIT}
+            if url == PROBE.PERFETTO_RELEASE_API:
+                return 200, release
+            raise AssertionError(f"unexpected URL: {url}")
+
+        with patch.object(PROBE, "fetch_json", side_effect=fetch):
+            with patch.object(PROBE, "http_status", return_value=200):
+                findings = PROBE.check_source_access()
+
+        asset = next(
+            finding
+            for finding in findings
+            if finding.check == "source.analysis_asset"
+        )
+        self.assertEqual(asset.status, PROBE.BLOCKER)
 
     def test_analysis_version_does_not_require_git_suffix(self):
         self.assertTrue(PROBE.analysis_tool_version_matches("Perfetto v57.2"))
@@ -130,6 +160,27 @@ class ProbeContractTest(unittest.TestCase):
         self.assertEqual(finding.status, PROBE.BLOCKER)
         self.assertEqual(finding.check, "analysis.trace_processor_shell")
         self.assertFalse(finding.observed["exists"])
+
+    def test_analysis_tool_uses_system_path_and_installed_hash(self):
+        self.assertEqual(
+            PROBE.ANALYSIS_TOOL_PATH,
+            Path("/usr/local/bin/trace_processor_shell"),
+        )
+        self.assertEqual(len(PROBE.ANALYSIS_TOOL_SHA256), 64)
+
+    def test_multiarch_package_version_uses_installed_record(self):
+        result = type(
+            "Result",
+            (),
+            {
+                "stdout": (
+                    "install ok installed|3.12.4\n"
+                    "install ok installed|3.12.4\n"
+                )
+            },
+        )()
+        with patch.object(PROBE.subprocess, "run", return_value=result):
+            self.assertEqual(PROBE.package_version("libprotoc-dev"), "3.12.4")
 
     def test_current_python_is_amd64_elf(self):
         self.assertTrue(PROBE.is_amd64_elf(Path(sys.executable)))

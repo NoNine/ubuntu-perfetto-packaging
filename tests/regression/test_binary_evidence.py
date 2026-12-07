@@ -64,9 +64,17 @@ class BuildReportTest(unittest.TestCase):
                     artifacts={artifact.name: artifact},
                     command="build",
                     deb_build_options="noautodbgsym",
+                    dependency_preflight={
+                        "mode": "cross",
+                        "foreign_architectures": ["arm64"],
+                    },
                 )
             self.assertEqual(report["target"], "linux-arm64")
             self.assertEqual(report["build_mode"], "incremental")
+            self.assertEqual(
+                report["builder"]["dependency_preflight"]["mode"],
+                "cross",
+            )
             self.assertNotIn(
                 "fields",
                 report["artifacts"][artifact.name],

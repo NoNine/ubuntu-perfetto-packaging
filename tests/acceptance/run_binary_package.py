@@ -34,13 +34,21 @@ import source_model as MODEL
 
 FIXTURES = ROOT / "tests" / "acceptance" / "fixtures"
 DEFAULT_TRACE_PROCESSOR = (
-    ROOT
-    / "out"
-    / "tooling"
-    / "perfetto-v57.2"
-    / "linux-amd64"
-    / "trace_processor_shell"
+    Path("/usr/local/bin/trace_processor_shell")
 )
+
+TARGET_DATA = {
+    "amd64": {
+        "build_target": "linux-amd64",
+        "uname_architectures": ("x86_64", "amd64"),
+        "elf_marker": "x86-64",
+    },
+    "arm64": {
+        "build_target": "linux-arm64",
+        "uname_architectures": ("aarch64", "arm64"),
+        "elf_marker": "ARM aarch64",
+    },
+}
 
 CASES = (
     "PKG-001",
@@ -247,6 +255,10 @@ class Runner:
         self.run_root = run_root.resolve()
         self.trace_processor = trace_processor.resolve()
         self.selected_cases = selected_cases
+        try:
+            self.target_data = TARGET_DATA[target]
+        except KeyError as error:
+            raise BlockedError(f"unsupported acceptance target: {target}") from error
         self.user = pwd.getpwuid(os.getuid()).pw_name
         self.package_inputs_dir = self.run_root / "inputs" / "packages"
         self.fixture_inputs_dir = self.run_root / "inputs" / "fixtures"
@@ -264,6 +276,7 @@ class Runner:
         self.environment = environment_identity()
 
     def prepare(self) -> None:
+        self._validate_execution_environment()
         for directory in (
             self.package_inputs_dir,
             self.fixture_inputs_dir,
@@ -285,6 +298,19 @@ class Runner:
             encoding="utf-8",
         )
         self._write_repository_state()
+
+    def _validate_execution_environment(self) -> None:
+        architecture = os.uname().machine
+        if architecture not in self.target_data["uname_architectures"]:
+            raise BlockedError(
+                f"target {self.target} must execute on "
+                f"{'/'.join(self.target_data['uname_architectures'])}, "
+                f"not {architecture}"
+            )
+        if not self.trace_processor.is_file():
+            raise BlockedError(
+                f"Trace Processor is unavailable: {self.trace_processor}"
+            )
 
     def _write_repository_state(self) -> None:
         for command, name in (
@@ -337,7 +363,7 @@ class Runner:
             raise BlockedError(f"invalid build report: {error}") from error
         if report.get("schema_version") != BINARY.REPORT_SCHEMA_VERSION:
             raise BlockedError("unsupported binary build-report schema")
-        if report.get("target") != "linux-amd64" or self.target != "amd64":
+        if report.get("target") != self.target_data["build_target"]:
             raise BlockedError(
                 f"build report target does not match requested target: "
                 f"{report.get('target')} vs {self.target}"
@@ -607,9 +633,14 @@ class Runner:
 
     def selected_deb(self, package: str) -> Path:
         for path in self.package_copies.values():
-            if path.name.startswith(f"{package}_") and path.name.endswith("_amd64.deb"):
+            if (
+                path.name.startswith(f"{package}_")
+                and path.name.endswith(f"_{self.target}.deb")
+            ):
                 return path
-        raise BlockedError(f"amd64 package artifact is missing for {package}")
+        raise BlockedError(
+            f"{self.target} package artifact is missing for {package}"
+        )
 
     @property
     def runtime_deb(self) -> Path:
@@ -675,7 +706,12 @@ class Runner:
             )
 
         multiarch = self.command(
-            ["dpkg-architecture", "-qDEB_HOST_MULTIARCH"],
+            [
+                "dpkg-architecture",
+                "-a",
+                self.target,
+                "-qDEB_HOST_MULTIARCH",
+            ],
             timeout=30,
         ).output.strip()
         dev_required = {
@@ -791,8 +827,9 @@ class Runner:
             self.record_artifact(context, self.runtime_deb, kind="binary-package")
             self.record_artifact(context, self.dev_deb, kind="binary-package")
 
-    def _all_elf_files_are_amd64(self, root: Path) -> list[str]:
+    def _all_elf_files_match_target(self, root: Path) -> list[str]:
         checked: list[str] = []
+        elf_marker = str(self.target_data["elf_marker"])
         for path in sorted(root.rglob("*")):
             if not path.is_file() or path.is_symlink():
                 continue
@@ -808,13 +845,17 @@ class Runner:
                 timeout=30,
             ).output.strip()
             checked.append(f"{path}: {description}")
-            if "ELF 64-bit" not in description or "x86-64" not in description:
+            if "ELF 64-bit" not in description or elf_marker not in description:
                 raise CaseFailure(
                     f"foreign or unexpected ELF architecture: {path}: {description}"
                 )
         return checked
 
-    def _archive_objects_are_amd64(self, archive: Path, work: Path) -> list[str]:
+    def _archive_objects_match_target(
+        self,
+        archive: Path,
+        work: Path,
+    ) -> list[str]:
         members = [
             line
             for line in self.command(
@@ -829,6 +870,7 @@ class Runner:
         destination.mkdir()
         self.command(["ar", "x", str(archive)], cwd=destination, timeout=120)
         checked: list[str] = []
+        elf_marker = str(self.target_data["elf_marker"])
         for member in members:
             path = destination / member
             if not path.is_file():
@@ -838,7 +880,7 @@ class Runner:
                 timeout=30,
             ).output.strip()
             checked.append(f"{member}: {description}")
-            if "ELF 64-bit" not in description or "x86-64" not in description:
+            if "ELF 64-bit" not in description or elf_marker not in description:
                 raise CaseFailure(
                     f"foreign static-library object: {member}: {description}"
                 )
@@ -857,7 +899,7 @@ class Runner:
                 f"{package}-identity",
                 control.get("Package") == package
                 and control.get("Version") == version
-                and control.get("Architecture") == "amd64",
+                and control.get("Architecture") == self.target,
                 f"{control.get('Package')} {control.get('Version')} "
                 f"{control.get('Architecture')}",
             )
@@ -898,26 +940,31 @@ class Runner:
             self.extract_deb(self.runtime_deb, runtime_root)
             self.extract_deb(self.dev_deb, dev_root)
             elf_details = [
-                *self._all_elf_files_are_amd64(runtime_root),
-                *self._all_elf_files_are_amd64(dev_root),
+                *self._all_elf_files_match_target(runtime_root),
+                *self._all_elf_files_match_target(dev_root),
             ]
             self.assert_true(
                 context,
                 "elf-architecture",
                 bool(elf_details),
-                f"{len(elf_details)} ELF files are x86-64",
+                f"{len(elf_details)} ELF files are {self.target}",
             )
             multiarch = self.command(
-                ["dpkg-architecture", "-qDEB_HOST_MULTIARCH"],
+                [
+                    "dpkg-architecture",
+                    "-a",
+                    self.target,
+                    "-qDEB_HOST_MULTIARCH",
+                ],
                 timeout=30,
             ).output.strip()
             archive = dev_root / f"usr/lib/{multiarch}/libperfetto_sdk.a"
-            archive_details = self._archive_objects_are_amd64(archive, root)
+            archive_details = self._archive_objects_match_target(archive, root)
             self.assert_true(
                 context,
                 "static-library-architecture",
                 bool(archive_details),
-                f"{len(archive_details)} archive members are x86-64",
+                f"{len(archive_details)} archive members are {self.target}",
             )
             dynamic = self.command(
                 ["readelf", "-d", str(runtime_root / "usr/lib/perfetto/libperfetto.so")],
@@ -2062,9 +2109,9 @@ exec /usr/bin/systemd-analyze verify \
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Execute native amd64 binary-package acceptance cases."
+        description="Execute native binary-package acceptance cases."
     )
-    parser.add_argument("--target", required=True, choices=("amd64",))
+    parser.add_argument("--target", required=True, choices=tuple(TARGET_DATA))
     parser.add_argument("--source-dir", required=True, type=Path)
     parser.add_argument("--package-dir", required=True, type=Path)
     parser.add_argument("--run-root", required=True, type=Path)

@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from binary_package import build_linux_amd64
+from binary_package import build_linux_amd64, build_linux_arm64
 from packaging_common import PackagingError
 from source_package import generate_source
 
@@ -83,9 +83,14 @@ def main():
         for name, digest in sorted(inspection.canonical_hashes.items()):
             print(f"{digest}  {name}")
         return 0
-    if args.target == "linux-amd64":
+    if args.target in ("linux-amd64", "linux-arm64"):
         try:
-            inspection = build_linux_amd64(
+            build = (
+                build_linux_amd64
+                if args.target == "linux-amd64"
+                else build_linux_arm64
+            )
+            inspection = build(
                 Path(args.source_dir),
                 command=" ".join([sys.executable, *sys.argv]),
                 clean=args.clean,
@@ -97,11 +102,7 @@ def main():
         for name, digest in sorted(inspection.artifacts.items()):
             print(f"{digest}  {name}")
         return 0
-    print(
-        f"error: {args.target} binary-package builds are implemented in Step 03",
-        file=sys.stderr,
-    )
-    return 3
+    raise AssertionError(f"unhandled target: {args.target}")
 
 
 if __name__ == "__main__":

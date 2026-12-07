@@ -138,7 +138,10 @@ def build_binary(
         clean=clean,
     )
     remove_previous_build_artifacts(work_root, expected_names)
-    check_build_dependencies(workspace.source_tree)
+    dependency_preflight = check_build_dependencies(
+        workspace.source_tree,
+        target,
+    )
 
     build_env = prepare_build_environment()
     run_build_command(
@@ -166,6 +169,7 @@ def build_binary(
             artifacts=artifacts,
             command=command_text,
             deb_build_options=build_env["DEB_BUILD_OPTIONS"],
+            dependency_preflight=dependency_preflight,
         )
         (stage / BUILD_REPORT_NAME).write_text(
             json.dumps(report, indent=2) + "\n",
@@ -215,6 +219,26 @@ def build_linux_amd64(
     )
 
 
+def build_linux_arm64(
+    source_dir: Path,
+    *,
+    out_dir: Path = DEFAULT_OUTPUT_DIRS["linux-arm64"],
+    pin_path: Path = DEFAULT_PIN_PATH,
+    packaging_dir: Path = DEFAULT_PACKAGING_DIR,
+    command: str | None = None,
+    clean: bool = False,
+) -> BinaryBuildInspection:
+    return build_binary(
+        "linux-arm64",
+        source_dir,
+        out_dir=out_dir,
+        pin_path=pin_path,
+        packaging_dir=packaging_dir,
+        command=command,
+        clean=clean,
+    )
+
+
 __all__ = [
     "BUILD_REPORT_NAME",
     "CHECKSUMS_NAME",
@@ -228,6 +252,7 @@ __all__ = [
     "binary_build_dir",
     "build_binary",
     "build_linux_amd64",
+    "build_linux_arm64",
     "expected_artifact_names",
     "expected_owned_names",
     "publish_staged_set",

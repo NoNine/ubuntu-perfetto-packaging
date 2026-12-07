@@ -7,9 +7,11 @@ Status: current
 This document defines the Debian source and binary package structure for a
 pinned Perfetto release on Ubuntu 22.04. It owns the revision pin, package
 layout, build mechanics, identities, systemd units, socket permissions,
-maintainer-script behavior, host prerequisites, and installed-package smoke
-design. These are inputs to source-package generation, not post-install
-implementation choices.
+maintainer-script behavior, runtime prerequisites, and installed-package smoke
+requirements. These are inputs to source-package generation, not post-install
+implementation choices. The
+[acceptance test contract](test-contract.md) owns acceptance execution
+environments, test-tool provisioning, and test-only tool installation.
 
 The [PRD](prd.md) owns required outcomes and scope. The research under
 [`discussions/`](discussions/) is non-normative.
@@ -306,10 +308,12 @@ The packaged SDK is a release build. Its metadata supplies the matching
 `-fno-rtti` flag, and consumers define `NDEBUG` to match the release DCHECK
 state of the static library.
 
-`trace_processor_shell` is not packaged. Analysis hosts consume the separate
-`v57.2` analysis dependency. The daemon, CLI, SDK headers, static client
-library, and protobuf schemas remain on the single revision in Section 3 so
-the producer protocol and `TraceConfig` schema cannot drift between packages.
+`trace_processor_shell` is not packaged. Analysis environments consume the
+separate native `v57.2` analysis dependency defined by the
+[acceptance test contract](test-contract.md). The daemon, CLI, SDK headers,
+static client library, and protobuf schemas remain on the single revision in
+Section 3 so the producer protocol and `TraceConfig` schema cannot drift
+between packages.
 
 ## 7. Ubuntu 22.04 Runtime Integration
 
@@ -701,9 +705,10 @@ Acceptance requires:
 - trace, config identity, package checksums, target metadata, and loss result
   recorded in bounded evidence.
 
-The analysis tool is the `v57.2` amd64 Trace Processor dependency on the test
-workstation. It is supporting analysis tooling, not part of the delivered
-Debian package.
+Analysis uses the native `v57.2` Trace Processor dependency provisioned for
+the execution environment as defined by the
+[acceptance test contract](test-contract.md). It is supporting tooling, not
+part of the delivered Debian package.
 
 ### 9.4 SDK Smoke
 
@@ -747,8 +752,9 @@ supported arm64 Ubuntu 22.04 test target. The package is installed and the
 same service, socket, system-trace, SDK, and purge checks execute on that
 target.
 
-Artifacts and logs are returned to the amd64 workstation. The returned trace
-may be analyzed by the `v57.2` amd64 Trace Processor.
+Completed traces are analyzed on the arm64 target with its native `v57.2`
+Trace Processor. Artifacts and logs are also returned to the amd64 workstation
+for evidence reconciliation.
 
 Ubuntu 24.04 amd64 and arm64 are deferred.
 

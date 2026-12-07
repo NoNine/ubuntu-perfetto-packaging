@@ -201,8 +201,10 @@ The builder is Ubuntu 22.04 amd64 with:
 - `lintian`, `systemd`, native `gcc` and `g++`, `pkg-config`, source archive
   tools, ZIP tooling, and SHA-256 tooling;
 - approved HTTPS access to the pinned GitHub source and release metadata;
-- the arm64 cross compiler, cross development libraries, and target package
-  dependencies recorded by the packaging design for Step 03; and
+- `gcc-aarch64-linux-gnu` and `g++-aarch64-linux-gnu`;
+- target-architecture `zlib1g-dev:arm64`, `libprotobuf-dev:arm64`, and
+  `libprotoc-dev:arm64`, including their required dependency closure;
+- the `aarch64-linux-gnu` compiler, linker, archive, and strip tools; and
 - approved transport access to the arm64 target for Step 03.
 
 ### 4.2 Installed amd64 Environment
@@ -231,14 +233,18 @@ The target is Ubuntu 22.04 arm64 with:
 - `perf_event_paranoid=2`, which remains unchanged throughout the run;
 - account and group tools, `runuser`, and `pkg-config`;
 - a native arm64 compiler for the packaged-SDK consumer;
+- `lintian` for target-side static package validation;
+- the native `v57.2` Trace Processor defined in Section 4.5;
 - approved transfer and command access from the amd64 workstation; and
 - the capacity to run the bounded deterministic capture workload.
 
 ### 4.4 Analysis Environment
 
-The amd64 workstation uses the `v57.2` Trace Processor dependency defined in
-Section 4.5. Returned arm64 traces are finalized on the target before transfer
-and analyzed without rewriting them.
+Each validation environment uses the native `v57.2` Trace Processor
+dependency defined in Section 4.5. Completed traces are analyzed without
+rewriting them. The amd64 builder validates amd64 packages and analysis
+tooling; the arm64 target validates arm64 packages and analysis tooling.
+Returned target artifacts remain available for evidence reconciliation.
 
 ### 4.5 Step 00 Preflight And Analysis Tooling
 
@@ -259,18 +265,26 @@ acceptance suite. Local tracefs and perf-policy findings are observations for
 Step 02 readiness. The arm64 cross compiler, foreign architecture, and
 `:arm64` development libraries are deferred to Step 03.
 
-The `v57.2` analysis dependency is the official Perfetto `v57.2`
-`linux-amd64.zip` release asset:
+The `v57.2` analysis dependency consists of the official Perfetto release
+assets for the execution architecture:
 
-- required member: `linux-amd64/trace_processor_shell`;
-- staged path:
-  `out/tooling/perfetto-v57.2/linux-amd64/trace_processor_shell`; and
-- reported version: `Perfetto v57.2`.
+| Architecture | Asset | Size | Archive SHA-256 | Archive member | Installed SHA-256 |
+| --- | --- | ---: | --- | --- | --- |
+| amd64 | `linux-amd64.zip` | `13102121` | `a5354a4a133cc629bb398da53c95515e5a49d4bd96edfebe1ebc3221c85d936f` | `linux-amd64/trace_processor_shell` | `55ba613fc6d4f71df81eee2dbfc293020063655c241b3e314bff75345b802684` |
+| arm64 | `linux-arm64.zip` | `12480509` | `1a15f63477c03984f8117929484cf599ad8410e0b638f23d2ac1b023679ca10e` | `linux-arm64/trace_processor_shell` | `1dcc1d9aaff2eb92e8bc58f1957e4e445600294bd61dbc09345c1018c5ff0868` |
 
-The probe checks the release tag and asset name, then verifies that the staged
-member is executable, is an amd64 ELF, and reports the expected version. The
-release asset is external tooling and is not acquired or produced by repository
-tooling.
+The required member is installed without renaming or wrapping at:
+
+`/usr/local/bin/trace_processor_shell`
+
+The installed file must be a root-owned regular executable with mode `0755`,
+match the execution architecture, have the archive-member SHA-256, and report a
+version beginning `Perfetto v57.2`.
+
+Step 00 validates the amd64 installation on the builder. Step 03 validates the
+arm64 installation on the target; the arm64 installation is deferred during
+Step 00. The release assets are external tooling and are not acquired or
+produced by repository tooling.
 
 ## 5. Input Manifest
 

@@ -10,6 +10,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
-PROBE_VERSION = 4
+PROBE_VERSION = 5
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PERFETTO_TAG = "v57.2"
 PERFETTO_COMMIT = "da1d152cff27890903d158fe96751de3aab883cc"
@@ -33,8 +34,13 @@ PERFETTO_ARCHIVE = (
     "https://codeload.github.com/google/perfetto/tar.gz/" + PERFETTO_COMMIT
 )
 ANALYSIS_ASSET_NAME = "linux-amd64.zip"
-ANALYSIS_TOOL_PATH = Path(
-    "out/tooling/perfetto-v57.2/linux-amd64/trace_processor_shell"
+ANALYSIS_ASSET_SIZE = 13102121
+ANALYSIS_ASSET_DIGEST = (
+    "sha256:a5354a4a133cc629bb398da53c95515e5a49d4bd96edfebe1ebc3221c85d936f"
+)
+ANALYSIS_TOOL_PATH = Path("/usr/local/bin/trace_processor_shell")
+ANALYSIS_TOOL_SHA256 = (
+    "55ba613fc6d4f71df81eee2dbfc293020063655c241b3e314bff75345b802684"
 )
 ANALYSIS_TOOL_VERSION = "Perfetto v57.2"
 
@@ -136,10 +142,10 @@ def package_version(package):
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
         return None
-    value = proc.stdout.strip()
-    if not value.startswith("install ok installed|"):
-        return None
-    return value.split("|", 1)[1]
+    for value in proc.stdout.strip().splitlines():
+        if value.startswith("install ok installed|"):
+            return value.split("|", 1)[1]
+    return None
 
 
 def apt_candidate(package):
@@ -405,6 +411,8 @@ def check_source_access():
                     if status == 200
                     and observed.get("tag") == PERFETTO_TAG
                     and observed.get("asset_name") == ANALYSIS_ASSET_NAME
+                    and observed.get("asset_size") == ANALYSIS_ASSET_SIZE
+                    and observed.get("asset_digest") == ANALYSIS_ASSET_DIGEST
                     else BLOCKER
                 ),
                 observed=observed,
@@ -498,7 +506,7 @@ def analysis_tool_version_matches(version_line):
 
 
 def check_analysis_tooling(path=None):
-    tool = REPO_ROOT / ANALYSIS_TOOL_PATH if path is None else Path(path)
+    tool = ANALYSIS_TOOL_PATH if path is None else Path(path)
     reference = (
         "docs/test-contract.md#45-step-00-preflight-and-analysis-tooling"
     )
@@ -515,10 +523,16 @@ def check_analysis_tooling(path=None):
             reference=reference,
         )
 
+    tool_stat = tool.lstat()
+    regular = stat.S_ISREG(tool_stat.st_mode)
+    root_owned = tool_stat.st_uid == 0 and tool_stat.st_gid == 0
+    expected_mode = stat.S_IMODE(tool_stat.st_mode) == 0o755
     executable = os.access(tool, os.X_OK)
     elf_ok = is_amd64_elf(tool)
+    digest = sha256_file(tool)
+    digest_ok = digest == ANALYSIS_TOOL_SHA256
     version_line = None
-    if executable and elf_ok:
+    if regular and executable and elf_ok and digest_ok:
         try:
             proc = subprocess.run(
                 [str(tool), "--version"],
@@ -537,16 +551,26 @@ def check_analysis_tooling(path=None):
     observed = {
         "path": str(tool),
         "exists": True,
+        "regular": regular,
         "executable": executable,
+        "root_owned": root_owned,
+        "mode_0755": expected_mode,
         "amd64_elf": elf_ok,
         "version": version_line,
-        "sha256": sha256_file(tool),
+        "sha256": digest,
+        "expected_sha256": ANALYSIS_TOOL_SHA256,
     }
     return Finding(
         check="analysis.trace_processor_shell",
         status=(
             PASS
-            if executable and elf_ok and version_ok
+            if regular
+            and executable
+            and root_owned
+            and expected_mode
+            and elf_ok
+            and digest_ok
+            and version_ok
             else BLOCKER
         ),
         observed=observed,

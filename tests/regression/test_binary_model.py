@@ -49,12 +49,12 @@ class TargetProfileTest(unittest.TestCase):
         self.assertFalse(target.cross_compile)
         self.assertTrue(target.implemented)
 
-    def test_arm64_is_cross_and_deferred(self):
+    def test_arm64_is_cross_and_implemented(self):
         target = MODEL.target_for("linux-arm64")
         self.assertEqual(target.debian_architecture, "arm64")
         self.assertEqual(target.host_debian_architecture, "amd64")
         self.assertTrue(target.cross_compile)
-        self.assertFalse(target.implemented)
+        self.assertTrue(target.implemented)
 
     def test_targets_use_distinct_build_directories(self):
         with tempfile.TemporaryDirectory() as work:

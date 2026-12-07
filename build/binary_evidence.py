@@ -81,6 +81,7 @@ def build_report(
     artifacts: dict[str, Path],
     command: str,
     deb_build_options: str,
+    dependency_preflight: dict[str, object] | None = None,
 ) -> dict[str, object]:
     uname = os.uname()
     metadata = DebianMetadata(
@@ -144,6 +145,7 @@ def build_report(
                 "dpkg_source": tool_version(["dpkg-source", "--version"]),
             },
             "build_depends": build_depends,
+            "dependency_preflight": dependency_preflight or {},
         },
         "artifacts": {
             name: {

@@ -65,12 +65,19 @@ The upstream Perfetto identity is defined only by
 Build-Depends are read independently from the packaging tree under
 `build/package/debian/`.
 
-The amd64 build command is implemented. Each target uses a persistent workspace
+Both target commands are implemented. Each target uses a persistent workspace
 under `out/<target>/debian/build/` containing the extracted source tree,
 GN/Ninja state, and a `source.sha256` marker. A matching marker reuses the
 workspace with `dpkg-buildpackage -nc -us -uc -b`; a missing or mismatched
 marker, invalid extracted metadata, or `--clean` performs a clean extraction
 and build. Toolchain or dependency changes require `--clean`.
+
+The arm64 target uses the design-owned cross command
+`dpkg-buildpackage -us -uc -b -a arm64 -d`. Its preflight validates the native
+Build-Depends, enabled arm64 architecture, required target development
+libraries, `aarch64-linux-gnu` compiler commands, and a compiled AArch64 probe.
+The resulting `build-report.json` records those checks and the explicit reason
+the unmodified `dpkg-checkbuilddeps -a arm64` path is not used.
 
 The build checks the declared Build-Depends, removes previous expected package
 outputs, requires the expected `.deb`, `.buildinfo`, and `.changes` files, and
@@ -81,14 +88,15 @@ the previous owned output files. `build-report.json` records the selected
 clean or incremental build mode. Auto-generated debug-symbol packages are
 disabled because they are not part of the binary deliverable.
 
-The arm64 command remains an intentional status-3 stub until Step 03.
-
 ## Package Acceptance
 
-`tests/acceptance/run_binary_package.py` executes the binary-package cases selected
-by a step. It stages the exact package artifacts under a campaign run root,
-records input and environment manifests, writes one result and bounded log per
-case, and produces `EVIDENCE-CHECKSUMS.sha256`.
+`tests/acceptance/run_binary_package.py` executes the binary-package cases
+selected by a step on the current amd64 or arm64 environment. It stages the
+exact package artifacts under a campaign run root, records input and
+environment manifests, writes one result and bounded log per case, and
+produces `EVIDENCE-CHECKSUMS.sha256`. The runner invokes
+`/usr/local/bin/trace_processor_shell`, installed from the architecture-native
+official Perfetto release asset.
 
 ```bash
 python3 tests/acceptance/run_binary_package.py \
@@ -111,7 +119,7 @@ out/linux-amd64/debian/build/      persistent amd64 source and GN/Ninja cache
 out/linux-amd64/debian/dist/       amd64 packages, changes, buildinfo, report
 out/linux-arm64/debian/build/      persistent arm64 source and GN/Ninja cache
 out/linux-arm64/debian/dist/       cross-built arm64 binary-package outputs
-out/tooling/perfetto-v57.2/        v57.2 host-side analysis dependency
+/usr/local/bin/trace_processor_shell  native v57.2 acceptance analysis tool
 ```
 
 `out/` contains disposable working artifacts. The target build directories are

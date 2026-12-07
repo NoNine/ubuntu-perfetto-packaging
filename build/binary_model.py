@@ -41,7 +41,7 @@ TARGETS = {
         host_debian_architecture="amd64",
         host_uname_architectures=("x86_64", "amd64"),
         cross_compile=True,
-        implemented=False,
+        implemented=True,
     ),
 }
 TARGET_ARCHITECTURES = {

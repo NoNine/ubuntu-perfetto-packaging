@@ -42,9 +42,9 @@ on the supported Ubuntu 22.04 arm64 target.
   using the approved transport.
 - Install the exact packages on the target and run the same service, socket,
   system-trace, SDK, and purge checks used by Step 02.
-- Finalize traces on the target before transfer. Analyze returned traces with
-  the `v57.2` amd64 Trace Processor and record architecture, OS, kernel,
-  producer, config, and loss metadata.
+- Finalize traces on the target. Analyze them there with the native `v57.2`
+  Trace Processor installed at `/usr/local/bin/trace_processor_shell`, and
+  record architecture, OS, kernel, producer, config, and loss metadata.
 - Restore or record the target package state required by the test contract.
 
 ## Required Test Cases
@@ -90,8 +90,8 @@ is accepted.
 - Every executable and target library in the binary packages is arm64, with no
   amd64 leakage.
 - Package, service, socket, tracing, SDK, and purge checks pass on AD1000.
-- Target-finalized traces transferred to amd64 retain matching checksums and
-  successfully parse with the `v57.2` Trace Processor.
+- Target-finalized traces retain matching checksums and successfully parse
+  with the native target `v57.2` Trace Processor.
 - Loss statistics show zero nonzero `data_loss`.
 
 ## Artifact Handoff
