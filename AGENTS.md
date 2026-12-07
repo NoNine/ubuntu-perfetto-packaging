@@ -175,7 +175,22 @@ Use standard Git-style messages:
 
 - The subject must be non-empty, imperative, capitalized, preferably about 50
   characters, and have no final period.
-- Keep each commit to one logical change.
-- Separate a useful body from the subject with exactly one blank line.
-- Put issue references or trailers last.
-- Verify every commit-message line is at most 72 characters.
+- The body should be separated from the subject by exactly one blank line.
+  Explain why and important context rather than repeating the subject.
+- Before producing the final answer, verify that every commit-message line is
+  at most 72 characters. If any line is longer, rewrite it.
+- Keep each commit to one logical change. A commit is one logical change when
+  it delivers one outcome: its subject states that outcome; the changed files
+  are exactly the code, tests, configuration, and documentation that outcome
+  requires; and the commit can be reviewed and reverted as a unit without
+  affecting an unrelated contract. Commit size is not the criterion; a
+  logical change may be large when its parts and verification evidence belong
+  together.
+- Put relevant issue references or trailers last.
+
+Do not use repeated `-m` flags to simulate wrapped body lines; each `-m`
+argument creates a separate paragraph.
+
+Before every commit or amend, verify that the staged paths exclude
+`project-state/` unless the user explicitly requested the ledger snapshot
+described above.
