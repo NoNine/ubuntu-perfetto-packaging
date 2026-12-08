@@ -1,6 +1,6 @@
 # Step 03: arm64 Package Acceptance
 
-Status: revalidation required
+Status: complete
 
 ## Objective
 
@@ -123,6 +123,30 @@ target preflight, service/socket output, traces and manifests, loss
 statistics, purge results, and bounded logs.
 
 ## Execution Record
+
+- 2026-12-08: Built and accepted the arm64 packages from the unchanged
+  canonical source package at `32c3aec`. The clean build ran without a target
+  selector in an operator-provisioned Ubuntu 22.04.5 arm64 container on
+  amd64. The container reported `uname -m=aarch64`, Debian architecture
+  `arm64`, compiler triplet `aarch64-linux-gnu`, and no foreign architecture.
+  It used only `dpkg-buildpackage -us -uc -b` with native
+  `dpkg-checkbuilddeps`.
+- Accepted campaign:
+  `0018-arm64-container-reacceptance-20261208T102909Z`.
+- Accepted arm64 package SHA-256 values:
+  - `a5790b5bd7f17ec444473702a06a3591a58271348d2c2a7294754b429b74e8ec`
+    `perfetto_57.2-1_arm64.deb`;
+  - `8fdb3a64e4943b6e3ab1ded39177fd9c60bf23cc54ee8ce2567c1543abc53210`
+    `perfetto-dev_57.2-1_arm64.deb`.
+- `SRC-001`, `SRC-002`, `PKG-001`, `PKG-002`, `PKG-003`, `SVC-001`,
+  `SVC-002`, `CAP-001`, `SDK-001`, `SDK-002`, `LIF-001`, and `LIF-002`
+  passed against the exact accepted artifacts.
+- The system capture contained 589,673 scheduler slices with zero nonzero
+  `data_loss` and zero ftrace setup errors. The SDK capture contained one
+  expected slice and counter with zero nonzero `data_loss`.
+- AD1000 completed with both packages purged, the group and runtime directory
+  absent, services inactive, operator artifacts retained, and
+  `perf_event_paranoid=2` unchanged.
 
 The following cross-build record is historical and is superseded by the
 architecture-matched arm64 build decision. Its package checksums are not

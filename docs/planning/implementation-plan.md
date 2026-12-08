@@ -1,6 +1,6 @@
 # Implementation Plan: Ubuntu Perfetto Debian Packaging
 
-Status: Steps 00-02 complete; Step 03 revalidation required
+Status: Steps 00-03 complete
 
 ## 1. Purpose
 
@@ -70,7 +70,7 @@ relationship.
 | [00](steps/step-00-implementation-baseline.md) | Implementation baseline | Builder prerequisites, analysis tooling, test contract, run-root layout, and ledger | Complete |
 | [01](steps/step-01-source-package.md) | Canonical source package | Checksummed and cleanly extractable Debian source-package set | Complete |
 | [02](steps/step-02-amd64-package-acceptance.md) | amd64 package acceptance | Native amd64 `.deb` files pass Debian integration and Perfetto smokes | Complete |
-| [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Architecture-matched arm64 `.deb` files pass the same checks on the target | Revalidation required |
+| [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Architecture-matched arm64 `.deb` files pass the same checks on the target | Complete |
 
 ## 5. Dependency And Artifact Handoffs
 
