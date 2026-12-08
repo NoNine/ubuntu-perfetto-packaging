@@ -42,20 +42,22 @@ No Debian source or binary package is accepted in this step.
 
   ```bash
   python3 build/package.py source [--out <out>]
-  python3 build/package.py build --target <target> [--out <out>]
+  python3 build/package.py build [--out <out>] [--clean]
   ```
 
-  `--out` defaults to `out/` and is the only output-layout selector.
+  `--out` defaults to `out/` and is the only output-layout selector. The build
+  command infers the target from the active Ubuntu Debian architecture.
 
 - Record amd64 builder prerequisites without repairing or weakening host
-  policy. Record cross-build prerequisites as deferred to Step 03.
+  policy. Record the architecture-matched arm64 build environment as deferred
+  to Step 03.
 - Add local-only, read-only `tools/prereq_probe.py` with an explicit probe
   version. It reports OS, architecture, kernel, compiler, Debian tooling,
-  configured package availability, tracefs, perf policy, cross-toolchain
-  readiness, and required source availability.
+  configured package availability, tracefs, perf policy, and required source
+  availability.
 - Report preflight findings as `pass`, `observation`, `deferred`, or `blocker`.
-  Local tracefs and perf policy are Step 02 observations. Cross-toolchain and
-  `:arm64` dependency gaps are deferred to Step 03.
+  Local tracefs and perf policy are Step 02 observations. The arm64 build
+  environment is deferred to Step 03.
 - Do not give the probe a target, SSH, installation, mount, sysctl, or policy
   modification interface.
 - Document the architecture-native versioned analysis dependencies in

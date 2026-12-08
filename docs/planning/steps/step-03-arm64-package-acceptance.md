@@ -1,12 +1,13 @@
 # Step 03: arm64 Package Acceptance
 
-Status: complete
+Status: revalidation required
 
 ## Objective
 
-Cross-build the arm64 `perfetto` and `perfetto-dev` packages from the exact
-canonical source package accepted for amd64, then install and smoke-test them
-on the supported Ubuntu 22.04 arm64 target.
+Build the arm64 `perfetto` and `perfetto-dev` packages in an
+architecture-matched Ubuntu 22.04 arm64 environment from the exact canonical
+source package accepted for amd64, then install and smoke-test them on the
+supported Ubuntu 22.04 arm64 target.
 
 ## Design Coverage
 
@@ -17,8 +18,8 @@ on the supported Ubuntu 22.04 arm64 target.
 
 - Step 02 is complete.
 - The canonical source-package checksums are unchanged from Step 01.
-- The amd64 builder has the recorded arm64 cross toolchain and target
-  development libraries.
+- An Ubuntu 22.04 arm64 build environment is available on native ARM64
+  hardware or through an externally provisioned QEMU-backed arm64 container.
 - The AD1000 target is clean or has explicitly recorded package state and is
   reachable through the approved transport.
 - Target tracefs, scheduler events, clock state, and required policy are
@@ -26,13 +27,17 @@ on the supported Ubuntu 22.04 arm64 target.
 
 ## Work
 
-- Run the explicit cross-build dependency preflight: host-architecture
-  `Build-Depends`, required `:arm64` libraries, cross compiler tuple, and the
-  documented reason `dpkg-checkbuilddeps -a arm64` cannot be used unchanged.
+- Confirm the active build environment reports `uname -m` as aarch64/arm64
+  and `dpkg --print-architecture` as arm64.
+- Record the underlying build host, QEMU/binfmt or native execution
+  mechanism, container image identity when applicable, and compiler identity.
+- Run native `dpkg-checkbuilddeps`; do not enable a foreign architecture,
+  install a cross compiler, or pass `-a arm64` or `-d`.
 - Use the architecture-scoped `<out>/linux-arm64/debian/build/` workspace with
   the same source marker, incremental reuse, and clean-build selection applied
   to amd64.
-- Execute the design-owned `dpkg-buildpackage -a arm64 -d` cross-build.
+- Execute the architecture-inferred `build/package.py build` command, which
+  runs `dpkg-buildpackage -us -uc -b` in the active arm64 environment.
 - Produce the arm64 runtime and development `.deb` files, `.buildinfo`, and
   `.changes`.
 - Verify source-package checksums consumed by this build equal Step 01 and
@@ -71,8 +76,8 @@ is accepted.
 
 ## Runnable Checkpoints
 
-1. **Cross-build preflight:** explicit dependency and compiler checks pass or
-   name the blocker.
+1. **Build-environment preflight:** architecture, native dependencies, and
+   compiler checks pass or name the blocker.
 2. **Build:** one command produces source-derived arm64 `.deb` files.
 3. **Static acceptance:** binary packages are arm64-only and match the source
    and package contracts.
@@ -88,7 +93,8 @@ is accepted.
 
 - The arm64 build consumes exactly the same source-package checksums as the
   amd64 checkpoint.
-- The cross-build preflight and retained `-d` rationale are recorded.
+- The architecture-matched build environment, emulation mechanism when
+  applicable, and native dependency preflight are recorded.
 - Every executable and target library in the binary packages is arm64, with no
   amd64 leakage.
 - Package, service, socket, tracing, SDK, and purge checks pass on AD1000.
@@ -111,11 +117,16 @@ Project completion retains:
 ## Evidence
 
 Expected evidence is recorded in the campaign run root or roots linked from
-`project-state/execution-status.md` and includes cross-build preflight,
-package reports, transfer checksums, target preflight, service/socket output,
-traces and manifests, loss statistics, purge results, and bounded logs.
+`project-state/execution-status.md` and includes the build-environment
+identity, native dependency preflight, package reports, transfer checksums,
+target preflight, service/socket output, traces and manifests, loss
+statistics, purge results, and bounded logs.
 
 ## Execution Record
+
+The following cross-build record is historical and is superseded by the
+architecture-matched arm64 build decision. Its package checksums are not
+acceptance inputs for the revalidation campaign.
 
 - 2026-12-07: Cross-built and accepted the arm64 packages at
   `c3359413d5a4b75bc56a5d3a85aacc7f65b29873` from the unchanged canonical

@@ -60,9 +60,10 @@ One canonical source-package set must produce:
   generated protobuf schemas, target-architecture static client library, and
   pkg-config/CMake metadata.
 
-The amd64 packages must be built natively. The arm64 packages must be
-cross-built on Ubuntu 22.04 amd64 and must contain only arm64 binaries and
-libraries.
+Each package set must be built in an Ubuntu 22.04 environment whose Debian
+architecture matches the package architecture. The arm64 packages may be built
+on native ARM64 hardware or in a QEMU-backed arm64 container on amd64; they
+must contain only arm64 binaries and libraries.
 
 ### 4.3 Installed Debian Integration
 
@@ -117,9 +118,9 @@ For each accepted architecture, evidence must identify:
 ## 5. Supported Scope
 
 - Ubuntu 22.04 LTS.
-- amd64 native package builds and installed-package validation.
-- arm64 cross-builds and installed-package validation on the supported arm64
-  test target.
+- architecture-matched amd64 and arm64 package builds.
+- installed-package validation for amd64 and on the supported arm64 test
+  target.
 - Runtime and development binary packages derived from one canonical source
   package.
 
@@ -145,7 +146,7 @@ The project succeeds when:
 
 1. The canonical Debian source-package set is complete and checksummed.
 2. The source package cleanly builds amd64 and arm64 binary packages through
-   the documented native/cross build paths.
+   the documented architecture-matched build paths.
 3. The built `perfetto` and `perfetto-dev` packages pass package-layout,
    dependency, architecture, Lintian, unit, install, purge, service, socket,
    system-trace, and SDK-smoke checks on both supported architectures.

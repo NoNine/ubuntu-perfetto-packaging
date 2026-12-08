@@ -606,10 +606,11 @@ only the newly validated package set to
 `<out>/<target>/debian/dist/`. Build workspaces are disposable and are not
 acceptance evidence.
 
-The binary workflow owns target selection, command execution, workspace state,
-expected artifact collection, project evidence, and publication. It trusts
-successful Debian tooling for the internal metadata and checksums in generated
-`.deb`, `.buildinfo`, and `.changes` files. Independent package metadata,
+The binary workflow infers the target from the active Ubuntu Debian
+architecture and owns command execution, workspace state, expected artifact
+collection, project evidence, and publication. It trusts successful Debian
+tooling for the internal metadata and checksums in generated `.deb`,
+`.buildinfo`, and `.changes` files. Independent package metadata,
 architecture, dependency, and ABI verification belongs to the `PKG-*`
 acceptance cases.
 
@@ -630,29 +631,30 @@ The result is:
 - `perfetto-dev_57.2-1_amd64.deb`
 - corresponding `.buildinfo` and `.changes` files
 
-### 8.4 Cross arm64 Build
+### 8.4 Architecture-Matched arm64 Build
 
-The arm64 package is cross-built on Ubuntu 22.04 amd64 from the same canonical
-source-package set:
+The arm64 package is built from the same canonical source-package set inside
+an Ubuntu 22.04 arm64 environment:
 
 ```bash
 dpkg-source -x perfetto_57.2-1.dsc
-dpkg-buildpackage -us -uc -b -a arm64 -d
+dpkg-checkbuilddeps
+dpkg-buildpackage -us -uc -b
 ```
 
-The `-d` option is required for the current cross-build environment because
-host-only build tools cannot be installed as arm64 on the amd64 builder. It is
-not an implicit dependency bypass. The build workflow must explicitly
-preflight and record:
+The environment may run on native ARM64 hardware or in a QEMU-backed arm64
+container on amd64. The project does not provision or select the container
+runtime, image, or emulation mechanism. In every supported case, the active
+Debian architecture, userspace compiler, and package outputs are arm64.
 
-- amd64 `Build-Depends`;
-- required `:arm64` development libraries;
-- the `aarch64-linux-gnu` compiler tuple;
-- the reason `dpkg-checkbuilddeps -a arm64` cannot be used unchanged.
+The build uses unqualified arm64 `Build-Depends`; it does not enable arm64 as
+a foreign architecture, invoke an `aarch64-linux-gnu` cross compiler, pass
+`-a arm64`, or bypass dependency checks with `-d`. Perfetto's shared GN
+`extra_*` arguments therefore apply Debian hardening flags to an
+architecture-matched host and target toolchain.
 
 The result must contain only architecture-correct arm64 binaries and
-`libperfetto_sdk.a` files. Native arm64 source-package buildability is not
-claimed by this design.
+`libperfetto_sdk.a` files.
 
 ### 8.5 Release Bundles
 
@@ -783,10 +785,10 @@ SDK path.
 
 ### 10.2 arm64
 
-The arm64 package is cross-built on Ubuntu 22.04 amd64 and transferred to the
-supported arm64 Ubuntu 22.04 test target. The package is installed and the
-same service, socket, system-trace, SDK, and purge checks execute on that
-target.
+The arm64 package is built in an architecture-matched Ubuntu 22.04 arm64
+environment and transferred to the supported arm64 Ubuntu 22.04 test target.
+The package is installed and the same service, socket, system-trace, SDK, and
+purge checks execute on that target.
 
 Completed traces are analyzed on the arm64 target with its native `v57.2`
 Trace Processor. Artifacts and logs are also returned to the amd64 workstation
@@ -801,6 +803,8 @@ Acceptance evidence records:
 - source-package checksums;
 - binary-package checksums;
 - source-extraction and build logs;
+- build environment identity, including architecture and emulation mechanism
+  when applicable;
 - build tool and dependency versions;
 - package content and Lintian reports;
 - packaged unit, sysusers, and maintainer-script contract results;
@@ -821,7 +825,6 @@ artifacts and does not preserve build caches as contract inputs.
 - upstream Perfetto unit and integration suites;
 - broad performance, overhead, PMU, trigger, or high-rate capture testing;
 - Ubuntu 24.04 qualification;
-- native arm64 source-package builds;
 - Launchpad PPA publication;
 - upgrade and rollback qualification;
 - package support outside Ubuntu 22.04 amd64 and arm64.

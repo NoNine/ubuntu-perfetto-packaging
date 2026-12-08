@@ -186,23 +186,31 @@ required.
 Prerequisites belong to the environment role and execution target. A case does
 not redefine host prerequisites.
 
-### 4.1 Builder
+### 4.1 Build Environments
 
-The builder is Ubuntu 22.04 amd64 with:
+The build environment is Ubuntu 22.04 with a Debian architecture matching the
+binary package architecture. The build command infers the target from that
+active architecture.
+
+The amd64 build environment runs on amd64. The arm64 build environment runs on
+arm64 hardware or in a QEMU-backed arm64 userspace container on amd64. In both
+arm64 variants, `uname`, the Debian architecture, `Build-Depends`, compiler,
+and package outputs are arm64. The project does not require or select a
+particular container runtime or image.
+
+Each build environment has:
 
 - `debhelper`, `dpkg-dev`, `generate-ninja`, `libprotoc-dev`, `ninja-build`,
   `pandoc`, `python3`, `protobuf-compiler`, and `zlib1g-dev`;
 - `lintian`, `systemd`, native `gcc` and `g++`, `pkg-config`, source archive
   tools, ZIP tooling, and SHA-256 tooling;
 - approved HTTPS access to the pinned GitHub source and release metadata;
-- `gcc-aarch64-linux-gnu` and `g++-aarch64-linux-gnu`;
-- target-architecture `zlib1g-dev:arm64`, `libprotobuf-dev:arm64`, and
-  `libprotoc-dev:arm64`, including their required dependency closure;
-- the `aarch64-linux-gnu` compiler, linker, archive, and strip tools; and
 - approved transport access to the arm64 target for Step 03.
 
-The builder executes `SRC-001` and `SRC-002`. Their hashed results are carried
-in each architecture campaign run root.
+Cross compilers, foreign architectures, and architecture-suffixed development
+packages are not build prerequisites. The environment executes `SRC-001` and
+`SRC-002` for its architecture campaign. Their hashed results are carried in
+the campaign run root.
 
 ### 4.2 Installed amd64 Environment
 
@@ -241,14 +249,16 @@ The target does not require a repository checkout.
 
 Each validation environment uses the native `v57.2` Trace Processor
 dependency defined in Section 4.5. Completed traces are analyzed without
-rewriting them. The amd64 builder validates amd64 packages and analysis
-tooling; the arm64 target validates arm64 packages and analysis tooling.
-Returned target artifacts remain available for evidence reconciliation.
+rewriting them. The amd64 build environment validates amd64 packages and
+analysis tooling; the arm64 target validates arm64 packages and analysis
+tooling. Returned target artifacts remain available for evidence
+reconciliation.
 
 ### 4.5 Step 00 Preflight And Analysis Tooling
 
-Step 00 validates only the local builder, pinned source access, local readiness
-observations, and analysis tooling. It does not contact the arm64 target.
+Step 00 validates only the local amd64 build environment, pinned source access,
+local readiness observations, and analysis tooling. It does not contact the
+arm64 build environment or target.
 
 Preflight findings use these meanings:
 
@@ -261,8 +271,7 @@ Preflight findings use these meanings:
 
 These findings are not acceptance case results and do not create another
 acceptance suite. Local tracefs and perf-policy findings are observations for
-Step 02 readiness. The arm64 cross compiler, foreign architecture, and
-`:arm64` development libraries are deferred to Step 03.
+Step 02 readiness.
 
 The `v57.2` analysis dependency consists of the official Perfetto release
 assets for the execution architecture:
@@ -280,10 +289,10 @@ The installed file must be a root-owned regular executable with mode `0755`,
 match the execution architecture, have the archive-member SHA-256, and report a
 version beginning `Perfetto v57.2`.
 
-Step 00 validates the amd64 installation on the builder. Step 03 validates the
-arm64 installation on the target; the arm64 installation is deferred during
-Step 00. The release assets are external tooling and are not acquired or
-produced by repository tooling.
+Step 00 validates the amd64 installation on its build environment. Step 03
+validates the arm64 installation on the target; the arm64 installation is
+deferred during Step 00. The release assets are external tooling and are not
+acquired or produced by repository tooling.
 
 ## 5. Input Manifest
 
@@ -377,6 +386,5 @@ not define a second execution sequence.
 - broad performance, overhead, PMU, trigger, or high-rate capture
   qualification;
 - Ubuntu releases and architectures outside Ubuntu 22.04 amd64 and arm64;
-- native arm64 source-package builds;
 - Launchpad PPA publication; and
 - upgrade and rollback qualification.

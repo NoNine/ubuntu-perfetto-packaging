@@ -1,6 +1,6 @@
 # Implementation Plan: Ubuntu Perfetto Debian Packaging
 
-Status: Steps 00-03 complete
+Status: Steps 00-02 complete; Step 03 revalidation required
 
 ## 1. Purpose
 
@@ -24,8 +24,9 @@ Implementation steps are ordered checkpoints within that lifecycle; they are
 not separate projects.
 
 The same source package is consumed by both architecture builds. The native
-amd64 checkpoint must pass before arm64 cross-build and target acceptance
-begins. Step 03 is the final acceptance checkpoint and completes the project.
+amd64 checkpoint must pass before the architecture-matched arm64 build and
+target acceptance begins. Step 03 is the final acceptance checkpoint and
+completes the project.
 
 No separate project-to-step document exists. This section owns that
 relationship.
@@ -69,16 +70,16 @@ relationship.
 | [00](steps/step-00-implementation-baseline.md) | Implementation baseline | Builder prerequisites, analysis tooling, test contract, run-root layout, and ledger | Complete |
 | [01](steps/step-01-source-package.md) | Canonical source package | Checksummed and cleanly extractable Debian source-package set | Complete |
 | [02](steps/step-02-amd64-package-acceptance.md) | amd64 package acceptance | Native amd64 `.deb` files pass Debian integration and Perfetto smokes | Complete |
-| [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Cross-built arm64 `.deb` files pass the same checks on the target | Complete |
+| [03](steps/step-03-arm64-package-acceptance.md) | arm64 package acceptance | Architecture-matched arm64 `.deb` files pass the same checks on the target | Revalidation required |
 
 ## 5. Dependency And Artifact Handoffs
 
 | Step | Hard entry gate | Runnable handoff |
 |---|---|---|
-| 00 | PRD and packaging design accepted; Ubuntu 22.04 amd64 builder identifiable | Prerequisite report, v57.2 analysis dependency, test contract, run-root layout, and execution ledger |
+| 00 | PRD and packaging design accepted; Ubuntu 22.04 amd64 build environment identifiable | Prerequisite report, v57.2 analysis dependency, test contract, run-root layout, and execution ledger |
 | 01 | Step 00 complete | `<out>/debian-source/` canonical set, checksum inventory, source report, and source release bundle |
 | 02 | Step 01 complete | amd64 `.deb` files, release bundle, static package reports, installed-package smokes, traces, loss results, and purge evidence |
-| 03 | Step 02 complete | arm64 `.deb` files and release bundle, the same installed evidence from the arm64 target, and the final accepted project artifact set |
+| 03 | Step 02 complete; architecture-matched arm64 build environment identifiable | arm64 `.deb` files and release bundle, the same installed evidence from the arm64 target, and the final accepted project artifact set |
 
 ## 6. Test Contract
 

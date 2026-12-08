@@ -25,7 +25,8 @@ packages.
 
 ## Work
 
-- Implement the `build --target linux-amd64` path from the Step 00 interface.
+- Implement the `build` path from the Step 00 interface in an Ubuntu 22.04
+  amd64 environment.
 - Use the persistent `<out>/linux-amd64/debian/build/` workspace, reusing its
   canonical-source extraction incrementally when `source.sha256` matches and
   rebuilding cleanly when it does not or `--clean` is requested.
