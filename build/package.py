@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from binary_package import build_linux_amd64, build_linux_arm64
+from output_layout import OutputLayout
 from packaging_common import PackagingError
 from source_package import generate_source
 
@@ -21,22 +22,17 @@ def build_parser():
         help="generate the canonical Debian source-package set",
     )
     source.add_argument(
-        "--out-dir",
-        required=True,
-        help="directory that will receive the canonical source-package set",
+        "--out",
+        type=Path,
+        default=Path("out"),
+        help="output root (default: out/)",
     )
     source.add_argument(
         "--no-clobber",
         action="store_true",
-        help="fail if any file owned by the source package already exists",
+        help="fail if any owned source or release output already exists",
     )
-    archive_options = source.add_mutually_exclusive_group()
-    archive_options.add_argument(
-        "--archive-path",
-        type=Path,
-        help="use and verify a preloaded pinned upstream archive",
-    )
-    archive_options.add_argument(
+    source.add_argument(
         "--refresh-source-archive",
         action="store_true",
         help="download and replace the cached pinned upstream archive",
@@ -53,9 +49,10 @@ def build_parser():
         help="target architecture",
     )
     build.add_argument(
-        "--source-dir",
-        required=True,
-        help="directory containing the canonical .dsc source-package set",
+        "--out",
+        type=Path,
+        default=Path("out"),
+        help="output root and source-package location (default: out/)",
     )
     build.add_argument(
         "--clean",
@@ -70,9 +67,8 @@ def main():
     if args.command == "source":
         try:
             inspection = generate_source(
-                Path(args.out_dir),
+                Path(args.out),
                 no_clobber=args.no_clobber,
-                archive_path=args.archive_path,
                 refresh_source_archive=args.refresh_source_archive,
                 command=" ".join([sys.executable, *sys.argv]),
             )
@@ -82,6 +78,13 @@ def main():
         print("source package: pass")
         for name, digest in sorted(inspection.canonical_hashes.items()):
             print(f"{digest}  {name}")
+        layout = OutputLayout(Path(args.out))
+        release_archive = layout.release_archive_path(
+            inspection.source,
+            inspection.version,
+            "source",
+        )
+        print(f"release bundle: {release_archive}")
         return 0
     if args.target in ("linux-amd64", "linux-arm64"):
         try:
@@ -91,7 +94,7 @@ def main():
                 else build_linux_arm64
             )
             inspection = build(
-                Path(args.source_dir),
+                Path(args.out),
                 command=" ".join([sys.executable, *sys.argv]),
                 clean=args.clean,
             )
@@ -101,6 +104,13 @@ def main():
         print(f"binary package: pass ({inspection.target})")
         for name, digest in sorted(inspection.artifacts.items()):
             print(f"{digest}  {name}")
+        layout = OutputLayout(Path(args.out))
+        release_archive = layout.release_archive_path(
+            inspection.source,
+            inspection.version,
+            args.target,
+        )
+        print(f"release bundle: {release_archive}")
         return 0
     raise AssertionError(f"unhandled target: {args.target}")
 

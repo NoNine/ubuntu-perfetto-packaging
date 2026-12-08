@@ -47,10 +47,12 @@ prerequisites. The commands above do not install or configure them; see the
 Run from the repository root:
 
 ```bash
-python3 build/package.py source --out-dir out/debian-source
+python3 build/package.py source
 ```
 
-`--out-dir` is required. The command writes this owned set:
+`--out` selects the output root and defaults to `out/`. Relative values resolve
+from the current working directory. The command writes this owned set under
+`<out>/debian-source/`:
 
 ```text
 perfetto_<version>.dsc
@@ -62,28 +64,32 @@ CHECKSUMS.sha256
 
 Source options:
 
-- `--archive-path PATH` uses a preloaded archive verified against the pin.
+- `--out PATH` selects the output root.
 - `--refresh-source-archive` replaces the cached pinned archive.
 - `--no-clobber` fails if an owned output already exists.
 
-`--archive-path` and `--refresh-source-archive` are mutually exclusive.
+`--no-clobber` covers both the source-package set and the source release bundle.
+
+The source command caches the upstream archive at
+`<out>/downloads/source/<project>-<commit>.tar.gz`. To use an offline copy or a
+trusted-mirror fallback, place the archive at that path; the command verifies
+its size and SHA-256 before use.
 
 ## Binary Packages
 
 Run from the repository root:
 
 ```bash
-python3 build/package.py build --target linux-amd64 \
-  --source-dir out/debian-source
+python3 build/package.py build --target linux-amd64
 ```
 
 ```bash
-python3 build/package.py build --target linux-arm64 \
-  --source-dir out/debian-source
+python3 build/package.py build --target linux-arm64
 ```
 
-`--target` and `--source-dir` are required. `--source-dir` is the directory
-containing the canonical `.dsc`; it is not an extracted source tree.
+`--target` is required. `--out` selects the same output root used by the source
+command and defaults to `out/`. The build reads the canonical source package
+from `<out>/debian-source/`; there is no separate source-directory option.
 `--clean` discards the target build workspace before building.
 
 The expected binary artifacts are:
@@ -95,19 +101,39 @@ perfetto_<version>_<architecture>.buildinfo
 perfetto_<version>_<architecture>.changes
 ```
 
+## Release Bundles
+
+Each successful source or binary command writes a deterministic `.tar.gz`
+bundle and SHA-256 sidecar under `<out>/release/`:
+
+```text
+perfetto-<version>-source.tar.gz
+perfetto-<version>-source.tar.gz.sha256
+perfetto-<version>-linux-amd64.tar.gz
+perfetto-<version>-linux-amd64.tar.gz.sha256
+perfetto-<version>-linux-arm64.tar.gz
+perfetto-<version>-linux-arm64.tar.gz.sha256
+```
+
+The source bundle contains the exact five published source files. Each
+architecture bundle contains that target's exact six published binary files.
+The bundles are transport conveniences; package validation continues to consume
+the exact raw source and `.deb` files.
+
 ## Output Layout
 
 ```text
-out/debian-source/                 canonical source package
-out/downloads/source/              pinned upstream archive cache
-out/linux-amd64/debian/build/      amd64 build workspace
-out/linux-amd64/debian/dist/       amd64 binary artifacts
-out/linux-arm64/debian/build/      arm64 build workspace
-out/linux-arm64/debian/dist/       arm64 binary artifacts
+<out>/debian-source/               canonical source package
+<out>/downloads/source/            pinned upstream archive cache
+<out>/linux-amd64/debian/build/    amd64 build workspace
+<out>/linux-amd64/debian/dist/     amd64 binary artifacts
+<out>/linux-arm64/debian/build/    arm64 build workspace
+<out>/linux-arm64/debian/dist/     arm64 binary artifacts
+<out>/release/                     release bundles and checksum sidecars
 ```
 
-`out/` contains disposable build output. The target build workspaces can be
-discarded with `--clean`.
+`<out>` defaults to `out/` and contains disposable build output. The target
+build workspaces can be discarded with `--clean`.
 
 ## Install And Enable Services
 
@@ -152,8 +178,10 @@ sudo usermod -aG perfetto "$USER"
 With both services active, capture five seconds of scheduler switches:
 
 ```bash
+mkdir -p out/tmp
+
 perfetto --txt --config - \
-  --out "$HOME/perfetto-system.pftrace" <<'EOF'
+  --out out/tmp/perfetto-system.pftrace <<'EOF'
 buffers {
   size_kb: 4096
   fill_policy: RING_BUFFER
@@ -173,7 +201,7 @@ duration_ms: 5000
 flush_period_ms: 1000
 EOF
 
-ls -lh "$HOME/perfetto-system.pftrace"
+ls -lh out/tmp/*.pftrace
 ```
 
 The capture completes automatically after five seconds. Treat the resulting
@@ -183,7 +211,7 @@ To inspect the capture, open <https://ui.perfetto.dev/> and select **Open trace
 file**, then choose:
 
 ```text
-~/perfetto-system.pftrace
+out/tmp/perfetto-system.pftrace
 ```
 
 For UI navigation and trace-loading details, follow the

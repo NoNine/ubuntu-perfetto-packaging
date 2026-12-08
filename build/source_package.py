@@ -10,6 +10,12 @@ from typing import Callable, Iterable
 from artifact_publication import publish_file_set
 from artifact_publication import replace_path as _replace_path
 from packaging_common import PublicationError, SourcePackageError
+from output_layout import DEFAULT_OUTPUT_ROOT, OutputLayout, release_stem
+from release_bundle import (
+    publish_release_bundle,
+    stage_release_bundle,
+    validate_release_publication,
+)
 from source_build import (
     CHECKSUMS_NAME,
     FIXED_OWNED_NAMES,
@@ -70,21 +76,17 @@ def publish_staged_set(
 
 
 def generate_source(
-    out_dir: Path,
+    out_root: Path = DEFAULT_OUTPUT_ROOT,
     *,
     no_clobber: bool = False,
     pin_path: Path = DEFAULT_PIN_PATH,
     packaging_dir: Path = DEFAULT_PACKAGING_DIR,
     command: str | None = None,
-    archive_path: Path | None = None,
     refresh_source_archive: bool = False,
 ) -> SourceInspection:
-    if archive_path is not None and refresh_source_archive:
-        raise SourcePackageError(
-            "an explicit source archive cannot be combined with refresh"
-        )
+    layout = OutputLayout(out_root)
     pin = PerfettoPin.load(pin_path)
-    command_text = command or "build/package.py source"
+    command_text = command or "build/package.py source --out out/"
     with tempfile.TemporaryDirectory(prefix="perfetto-source-generate-") as work:
         work_path = Path(work)
         stage = build_source_stage(
@@ -93,7 +95,7 @@ def generate_source(
             packaging_dir,
             work_path,
             command=command_text,
-            archive_path=archive_path,
+            cache_dir=layout.source_archive_cache_dir,
             refresh_source_archive=refresh_source_archive,
         )
         inspection = inspect_source_artifacts(
@@ -102,9 +104,29 @@ def generate_source(
             packaging_dir,
             allow_unrelated=False,
         )
+        owned_names = _owned_names(stage)
+        release_stage = work_path / "release-stage"
+        release_names = stage_release_bundle(
+            stage,
+            release_stage,
+            stem=release_stem(inspection.source, inspection.version, "source"),
+            owned_names=owned_names,
+            source_date_epoch=pin.release_epoch,
+        )
+        validate_release_publication(
+            layout.release_dir,
+            release_names,
+            no_clobber=no_clobber,
+        )
         publish_staged_set(
             stage,
-            out_dir,
+            layout.source_dir,
+            no_clobber=no_clobber,
+        )
+        publish_release_bundle(
+            release_stage,
+            layout.release_dir,
+            release_names,
             no_clobber=no_clobber,
         )
     return inspection

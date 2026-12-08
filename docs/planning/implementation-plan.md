@@ -76,9 +76,9 @@ relationship.
 | Step | Hard entry gate | Runnable handoff |
 |---|---|---|
 | 00 | PRD and packaging design accepted; Ubuntu 22.04 amd64 builder identifiable | Prerequisite report, v57.2 analysis dependency, test contract, run-root layout, and execution ledger |
-| 01 | Step 00 complete | `out/debian-source/` canonical `.dsc`, `.orig.tar.gz`, `.debian.tar.xz`, checksum inventory, and source report |
-| 02 | Step 01 complete | amd64 `.deb` files, static package reports, installed-package smokes, traces, loss results, and purge evidence |
-| 03 | Step 02 complete | arm64 `.deb` files, the same package, service, trace, SDK, and purge evidence from the arm64 target, and the final accepted project artifact set |
+| 01 | Step 00 complete | `<out>/debian-source/` canonical set, checksum inventory, source report, and source release bundle |
+| 02 | Step 01 complete | amd64 `.deb` files, release bundle, static package reports, installed-package smokes, traces, loss results, and purge evidence |
+| 03 | Step 02 complete | arm64 `.deb` files and release bundle, the same installed evidence from the arm64 target, and the final accepted project artifact set |
 
 ## 6. Test Contract
 

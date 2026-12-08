@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -56,30 +55,12 @@ class TargetProfileTest(unittest.TestCase):
         self.assertTrue(target.cross_compile)
         self.assertTrue(target.implemented)
 
-    def test_targets_use_distinct_build_directories(self):
-        with tempfile.TemporaryDirectory() as work:
-            root = Path(work)
-            amd64_out = root / "out" / "linux-amd64" / "debian" / "dist"
-            arm64_out = root / "out" / "linux-arm64" / "debian" / "dist"
-            self.assertEqual(
-                MODEL.binary_build_dir("linux-amd64", amd64_out),
-                amd64_out.parent / "build",
-            )
-            self.assertEqual(
-                MODEL.binary_build_dir("linux-arm64", arm64_out),
-                arm64_out.parent / "build",
-            )
-            self.assertNotEqual(
-                MODEL.binary_build_dir("linux-amd64", amd64_out),
-                MODEL.binary_build_dir("linux-arm64", arm64_out),
-            )
-
     def test_unknown_target_is_rejected(self):
         with self.assertRaisesRegex(
             MODEL.BinaryPackageError,
             "unsupported binary target",
         ):
-            MODEL.binary_build_dir("linux-riscv64")
+            MODEL.target_for("linux-riscv64")
 
 
 if __name__ == "__main__":

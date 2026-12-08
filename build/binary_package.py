@@ -24,13 +24,10 @@ from binary_evidence import build_report
 from binary_model import (
     BUILD_REPORT_NAME,
     CHECKSUMS_NAME,
-    DEFAULT_OUTPUT_DIR,
-    DEFAULT_OUTPUT_DIRS,
     REPORT_SCHEMA_VERSION,
     SOURCE_MARKER_NAME,
     TARGET_ARCHITECTURES,
     BinaryBuildInspection,
-    binary_build_dir,
     expected_artifact_names,
     expected_owned_names,
     target_architecture,
@@ -45,6 +42,12 @@ from packaging_common import (
     BinaryPackageError,
     sha256_file,
     write_checksums,
+)
+from output_layout import DEFAULT_OUTPUT_ROOT, OutputLayout, release_stem
+from release_bundle import (
+    publish_release_bundle,
+    stage_release_bundle,
+    validate_release_publication,
 )
 from source_model import (
     DEFAULT_PACKAGING_DIR,
@@ -101,24 +104,23 @@ def publish_staged_set(
 
 def build_binary(
     target_name: str,
-    source_dir: Path,
+    out_root: Path = DEFAULT_OUTPUT_ROOT,
     *,
-    out_dir: Path | None = None,
     pin_path: Path = DEFAULT_PIN_PATH,
     packaging_dir: Path = DEFAULT_PACKAGING_DIR,
     command: str | None = None,
     clean: bool = False,
 ) -> BinaryBuildInspection:
     target = target_for(target_name)
-    output_dir = (out_dir if out_dir is not None else DEFAULT_OUTPUT_DIRS[target.name])
-    source_dir = source_dir.resolve()
-    output_dir = output_dir.resolve()
+    layout = OutputLayout(out_root)
+    source_dir = layout.source_dir
+    output_dir = layout.dist_dir(target.name)
     pin_path = pin_path.resolve()
     packaging_dir = packaging_dir.resolve()
     preflight_target(target)
     pin = PerfettoPin.load(pin_path)
     command_text = command or (
-        f"build/package.py build --target {target.name}"
+        f"build/package.py build --target {target.name} --out out/"
     )
     inspection = inspect_source_artifacts(
         source_dir,
@@ -129,7 +131,7 @@ def build_binary(
         inspection,
         target.debian_architecture,
     )
-    work_root = binary_build_dir(target.name, output_dir)
+    work_root = layout.build_dir(target.name)
     workspace = prepare_build_workspace(
         work_root,
         source_dir,
@@ -182,7 +184,29 @@ def build_binary(
                 for name, path in artifacts.items()
             },
         )
-        publish_staged_set(stage, output_dir)
+        with tempfile.TemporaryDirectory(
+            prefix=".perfetto-release-stage-",
+            dir=work_root,
+        ) as release_stage_name:
+            release_stage = Path(release_stage_name)
+            release_names = stage_release_bundle(
+                stage,
+                release_stage,
+                stem=release_stem(
+                    inspection.source,
+                    inspection.version,
+                    target.name,
+                ),
+                owned_names=[path.name for path in sorted(stage.iterdir())],
+                source_date_epoch=pin.release_epoch,
+            )
+            validate_release_publication(layout.release_dir, release_names)
+            publish_staged_set(stage, output_dir)
+            publish_release_bundle(
+                release_stage,
+                layout.release_dir,
+                release_names,
+            )
 
     return BinaryBuildInspection(
         target=target.name,
@@ -200,9 +224,8 @@ def build_binary(
 
 
 def build_linux_amd64(
-    source_dir: Path,
+    out_root: Path = DEFAULT_OUTPUT_ROOT,
     *,
-    out_dir: Path = DEFAULT_OUTPUT_DIR,
     pin_path: Path = DEFAULT_PIN_PATH,
     packaging_dir: Path = DEFAULT_PACKAGING_DIR,
     command: str | None = None,
@@ -210,8 +233,7 @@ def build_linux_amd64(
 ) -> BinaryBuildInspection:
     return build_binary(
         "linux-amd64",
-        source_dir,
-        out_dir=out_dir,
+        out_root,
         pin_path=pin_path,
         packaging_dir=packaging_dir,
         command=command,
@@ -220,9 +242,8 @@ def build_linux_amd64(
 
 
 def build_linux_arm64(
-    source_dir: Path,
+    out_root: Path = DEFAULT_OUTPUT_ROOT,
     *,
-    out_dir: Path = DEFAULT_OUTPUT_DIRS["linux-arm64"],
     pin_path: Path = DEFAULT_PIN_PATH,
     packaging_dir: Path = DEFAULT_PACKAGING_DIR,
     command: str | None = None,
@@ -230,8 +251,7 @@ def build_linux_arm64(
 ) -> BinaryBuildInspection:
     return build_binary(
         "linux-arm64",
-        source_dir,
-        out_dir=out_dir,
+        out_root,
         pin_path=pin_path,
         packaging_dir=packaging_dir,
         command=command,
@@ -242,14 +262,11 @@ def build_linux_arm64(
 __all__ = [
     "BUILD_REPORT_NAME",
     "CHECKSUMS_NAME",
-    "DEFAULT_OUTPUT_DIR",
-    "DEFAULT_OUTPUT_DIRS",
     "REPORT_SCHEMA_VERSION",
     "SOURCE_MARKER_NAME",
     "TARGET_ARCHITECTURES",
     "BinaryBuildInspection",
     "BinaryPackageError",
-    "binary_build_dir",
     "build_binary",
     "build_linux_amd64",
     "build_linux_arm64",

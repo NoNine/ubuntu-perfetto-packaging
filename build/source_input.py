@@ -18,11 +18,6 @@ from packaging_common import SourcePackageError, run_checked, sha256_file
 from source_model import PerfettoPin
 
 
-DEFAULT_SOURCE_ARCHIVE_CACHE_DIR = (
-    Path(__file__).resolve().parents[1] / "out" / "downloads" / "source"
-)
-
-
 @dataclass(frozen=True)
 class PreparedSource:
     build_root: Path
@@ -56,30 +51,18 @@ def download_archive(pin: PerfettoPin, destination: Path) -> None:
 
 def source_archive_cache_path(
     pin: PerfettoPin,
-    cache_dir: Path | None = None,
+    cache_dir: Path,
 ) -> Path:
-    root = DEFAULT_SOURCE_ARCHIVE_CACHE_DIR if cache_dir is None else cache_dir
-    return root / f"{pin.project}-{pin.commit}.tar.gz"
+    return cache_dir / f"{pin.project}-{pin.commit}.tar.gz"
 
 
 def acquire_source_archive(
     pin: PerfettoPin,
     *,
-    archive_path: Path | None = None,
     refresh_source_archive: bool = False,
-    cache_dir: Path | None = None,
+    cache_dir: Path,
 ) -> Path:
-    if archive_path is not None and refresh_source_archive:
-        raise SourcePackageError(
-            "an explicit source archive cannot be combined with refresh"
-        )
-    if archive_path is not None:
-        verify_archive_identity(archive_path, pin)
-        return archive_path
-
-    cache_root = (
-        DEFAULT_SOURCE_ARCHIVE_CACHE_DIR if cache_dir is None else cache_dir
-    )
+    cache_root = cache_dir
     cache_path = source_archive_cache_path(pin, cache_root)
     try:
         cache_stat = cache_path.lstat()
@@ -356,14 +339,14 @@ def prepare_source_tree(
     packaging_dir: Path,
     work_root: Path,
     *,
-    archive_path: Path | None = None,
+    cache_dir: Path,
     refresh_source_archive: bool = False,
 ) -> PreparedSource:
     download = work_root / "upstream.tar.gz"
     source_archive = acquire_source_archive(
         pin,
-        archive_path=archive_path,
         refresh_source_archive=refresh_source_archive,
+        cache_dir=cache_dir,
     )
     shutil.copy2(source_archive, download)
     verify_archive_identity(download, pin)

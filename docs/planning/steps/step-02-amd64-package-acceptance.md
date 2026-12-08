@@ -26,7 +26,7 @@ packages.
 ## Work
 
 - Implement the `build --target linux-amd64` path from the Step 00 interface.
-- Use the persistent `out/linux-amd64/debian/build/` workspace, reusing its
+- Use the persistent `<out>/linux-amd64/debian/build/` workspace, reusing its
   canonical-source extraction incrementally when `source.sha256` matches and
   rebuilding cleanly when it does not or `--clean` is requested.
 - Build with the declared `Build-Depends`.
@@ -103,8 +103,9 @@ is accepted.
 
 Step 03 receives:
 
-- the unchanged canonical `out/debian-source/` artifact set and checksums;
+- the unchanged canonical `<out>/debian-source/` artifact set and checksums;
 - the accepted amd64 package build entry and source-input identity;
+- the amd64 release bundle and checksum sidecar;
 - amd64 package checksums and static reports;
 - installed-package, trace, SDK, loss, remove, and purge evidence.
 

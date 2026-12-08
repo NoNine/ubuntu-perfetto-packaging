@@ -40,7 +40,7 @@ architecture builds.
   Debian packaging tree.
 - Record declared `Build-Depends` and fail if packaging requires an
   undeclared project-local tool or prior build output.
-- Publish the canonical source set under `out/debian-source/` with a source
+- Publish the canonical source set under `<out>/debian-source/` with a source
   report and checksum inventory.
 
 ## Required Test Cases
@@ -66,7 +66,7 @@ is accepted.
 The source-generation command is:
 
 ```bash
-python3 build/package.py source --out-dir <dir> [--no-clobber]
+python3 build/package.py source [--out <out>] [--no-clobber]
 ```
 
 The command stages the complete source set, trusts successful `dpkg-source -b`
@@ -80,7 +80,8 @@ unrelated files.
 `--no-clobber` fails with status 1 before any change when an owned path already
 exists. Symlinks and non-regular files at owned paths are always conflicts.
 Tarballs are published before the `.dsc`; an existing `.dsc` is hidden before
-its referenced tarballs are replaced.
+its referenced tarballs are replaced. `--no-clobber` also covers the source
+release bundle and checksum sidecar under `<out>/release/`.
 
 ## Verification And Exit Criteria
 
@@ -95,8 +96,9 @@ its referenced tarballs are replaced.
 
 ## Artifact Handoff
 
-Step 02 receives the exact `out/debian-source/` path, source checksum
-inventory, source report, and test-contract result for Step 01.
+Step 02 receives the exact `<out>/debian-source/` path, source checksum
+inventory, source report, source release bundle and sidecar, and test-contract
+result for Step 01.
 
 ## Evidence
 

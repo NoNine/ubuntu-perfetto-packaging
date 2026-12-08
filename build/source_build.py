@@ -129,7 +129,7 @@ def build_source_stage(
     work_root: Path,
     *,
     command: str,
-    archive_path: Path | None = None,
+    cache_dir: Path,
     refresh_source_archive: bool = False,
 ) -> Path:
     metadata = read_debian_metadata(packaging_dir)
@@ -140,7 +140,7 @@ def build_source_stage(
         pin,
         packaging_dir,
         work_root,
-        archive_path=archive_path,
+        cache_dir=cache_dir,
         refresh_source_archive=refresh_source_archive,
     )
     generated_dsc, generated_orig, generated_debian = _run_dpkg_source(

@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from packaging_common import BinaryPackageError
 from source_model import SourceInspection
 
 
-ROOT = Path(__file__).resolve().parents[1]
 BUILD_REPORT_NAME = "build-report.json"
 CHECKSUMS_NAME = "CHECKSUMS.sha256"
 SOURCE_MARKER_NAME = "source.sha256"
@@ -47,12 +45,6 @@ TARGETS = {
 TARGET_ARCHITECTURES = {
     name: target.debian_architecture for name, target in TARGETS.items()
 }
-DEFAULT_OUTPUT_DIRS = {
-    name: ROOT / "out" / name / "debian" / "dist" for name in TARGETS
-}
-DEFAULT_OUTPUT_DIR = DEFAULT_OUTPUT_DIRS["linux-amd64"]
-
-
 @dataclass(frozen=True)
 class BinaryBuildInspection:
     target: str
@@ -70,12 +62,6 @@ def target_for(name: str) -> BinaryTarget:
 
 def target_architecture(target: str) -> str:
     return target_for(target).debian_architecture
-
-
-def binary_build_dir(target: str, out_dir: Path | None = None) -> Path:
-    target_for(target)
-    output = out_dir if out_dir is not None else DEFAULT_OUTPUT_DIRS[target]
-    return output.resolve().parent / "build"
 
 
 def expected_artifact_names(

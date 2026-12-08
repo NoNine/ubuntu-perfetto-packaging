@@ -534,6 +534,12 @@ adoption requires a separate compatibility and acceptance change.
 
 ## 8. Build And Release Flow
 
+The package commands use one output root. `--out` selects that root and
+defaults to `out/`; every source, cache, build, distribution, and release path
+is defined relative to it. Callers do not select individual artifact
+directories. Relative values, including the default, resolve from the command's
+current working directory.
+
 ### 8.1 Canonical Source Generation
 
 One source package set is generated first from the pinned upstream archive and
@@ -543,20 +549,20 @@ packaging tree under `debian/`, and no binary build output or other unvalidated
 staged artifacts.
 
 The source command caches the pinned upstream archive at
-`out/downloads/source/<project>-<commit>.tar.gz`. An existing cache entry is
+`<out>/downloads/source/<project>-<commit>.tar.gz`. An existing cache entry is
 reused only when it is a regular, non-symlink file whose size and SHA-256 match
 `build/perfetto-pin.json`; a valid cache hit does not download. A missing entry
 is downloaded to a unique temporary file in the cache directory, verified, and
 atomically renamed into place. An invalid entry is an error unless the operator
 explicitly requests `--refresh-source-archive`, which downloads and replaces it.
 
-`--archive-path PATH` uses a caller-provided archive instead of the cache and
-still verifies it against the pin. It is mutually exclusive with
-`--refresh-source-archive`. The explicit archive does not populate the cache.
-The cache directory is builder-local disposable state and is not acceptance
-evidence. The cached upstream archive is distinct from the canonical Debian
-`.orig.tar.gz`, which is generated from the verified extracted source tree and
-published only under `out/debian-source/`.
+The cache is builder-local disposable state and is not acceptance evidence.
+For an offline build or trusted-mirror fallback, the operator places the
+verified archive at the contract-owned cache path before generation. The source
+command performs the same size and SHA-256 verification. The cached upstream
+archive is distinct from the canonical Debian `.orig.tar.gz`, which is generated
+from the verified extracted source tree and published only under
+`<out>/debian-source/`.
 
 From the directory containing the prepared `perfetto-57.2/` tree, generate the
 canonical source package with the Debian-native command:
@@ -585,7 +591,7 @@ Section 8.1 and accepted by the source cases. They must not independently
 regenerate an unverified source tree.
 
 Both binary targets use a persistent, builder-owned workspace at
-`out/<target>/debian/build/`. The workspace contains the extracted source tree,
+`<out>/<target>/debian/build/`. The workspace contains the extracted source tree,
 the GN/Ninja build state, and a `source.sha256` marker covering the canonical
 `.dsc`, `.orig.tar.gz`, and `.debian.tar.xz`.
 
@@ -597,7 +603,7 @@ workspace, extracts the canonical source afresh, and performs a clean build.
 Toolchain or dependency changes require an explicit clean build. Every build
 removes the previous expected package outputs before compilation and publishes
 only the newly validated package set to
-`out/<target>/debian/dist/`. Build workspaces are disposable and are not
+`<out>/<target>/debian/dist/`. Build workspaces are disposable and are not
 acceptance evidence.
 
 The binary workflow owns target selection, command execution, workspace state,
@@ -647,6 +653,34 @@ preflight and record:
 The result must contain only architecture-correct arm64 binaries and
 `libperfetto_sdk.a` files. Native arm64 source-package buildability is not
 claimed by this design.
+
+### 8.5 Release Bundles
+
+Each successful source or binary build command also publishes a release bundle
+under `<out>/release/`:
+
+- `<source>-<version>-source.tar.gz`;
+- `<source>-<version>-linux-amd64.tar.gz`;
+- `<source>-<version>-linux-arm64.tar.gz`.
+
+The Debian filename version excludes any epoch. Each bundle has a matching
+`sha256sum`-compatible `.sha256` sidecar. The source bundle contains the exact
+five published source files. Each architecture bundle contains that target's
+exact six published binary files. A bundle contains one top-level directory and
+does not contain build workspaces, acceptance evidence, traces, logs, or other
+working output.
+
+Bundles are deterministic: entries are sorted, ownership and modes are
+normalized, entry timestamps come from the pin release date, and the gzip
+header is timestamp-free. Bundle publication is staged and atomic. The source
+command's `--no-clobber` applies to both the source set and the release bundle;
+the binary command replaces its previous bundle atomically. A failed bundle
+publication is an error and does not replace an existing bundle.
+
+Release bundles are derived transport artifacts, not Debian package inputs.
+They do not replace the canonical source set or architecture-specific `.deb`
+files, and package acceptance continues to consume the exact raw artifacts.
+There is no separate release command.
 
 ## 9. Installed Package Validation
 

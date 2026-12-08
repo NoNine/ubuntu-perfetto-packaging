@@ -19,6 +19,7 @@ BUILD = ROOT / "build"
 sys.path.insert(0, str(BUILD))
 
 import packaging_common as COMMON
+import output_layout as LAYOUT
 import source_build as SOURCE_BUILD
 import source_input as SOURCE_INPUT
 import source_model as MODEL
@@ -320,7 +321,8 @@ class PublicationTest(unittest.TestCase):
     def test_generation_failure_leaves_existing_output_untouched(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
-            destination = root / "source"
+            out_root = root / "out"
+            destination = out_root / "debian-source"
             first = make_stage(root, "first")
             SOURCE.publish_staged_set(first, destination)
             before = snapshot(destination)
@@ -332,13 +334,14 @@ class PublicationTest(unittest.TestCase):
                 with self.assertRaisesRegex(
                     COMMON.SourcePackageError, "injected generation failure"
                 ):
-                    SOURCE.generate_source(destination)
+                    SOURCE.generate_source(out_root)
             self.assertEqual(snapshot(destination), before)
 
     def test_prepublication_failure_leaves_existing_output_untouched(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
-            destination = root / "source"
+            out_root = root / "out"
+            destination = out_root / "debian-source"
             first = make_stage(root, "first")
             SOURCE.publish_staged_set(first, destination)
             before = snapshot(destination)
@@ -355,13 +358,13 @@ class PublicationTest(unittest.TestCase):
                         COMMON.SourcePackageError,
                         "injected validation failure",
                     ):
-                        SOURCE.generate_source(destination)
+                        SOURCE.generate_source(out_root)
             self.assertEqual(snapshot(destination), before)
 
-    def test_generation_forwards_archive_acquisition_options(self):
+    def test_generation_uses_output_root_for_cache_and_release(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
-            destination = root / "source"
+            out_root = root / "package-output"
             stage = make_stage(root)
             inspection = MODEL.SourceInspection(
                 source="perfetto",
@@ -370,46 +373,102 @@ class PublicationTest(unittest.TestCase):
                 canonical_hashes={},
                 debian_inventory={},
             )
-            cases = (
-                (Path("/preloaded/perfetto.tar.gz"), False),
-                (None, True),
+            with (
+                patch.object(
+                    SOURCE,
+                    "build_source_stage",
+                    return_value=stage,
+                ) as build,
+                patch.object(
+                    SOURCE,
+                    "inspect_source_artifacts",
+                    return_value=inspection,
+                ),
+                patch.object(SOURCE, "publish_staged_set") as publish_source,
+            ):
+                SOURCE.generate_source(
+                    out_root,
+                    refresh_source_archive=True,
+                )
+            self.assertEqual(
+                build.call_args.kwargs["cache_dir"],
+                out_root / "downloads" / "source",
             )
-            for archive_path, refresh in cases:
-                with self.subTest(archive_path=archive_path, refresh=refresh):
-                    with patch.object(
-                        SOURCE,
-                        "build_source_stage",
-                        return_value=stage,
-                    ) as build:
-                        with patch.object(
-                            SOURCE,
-                            "inspect_source_artifacts",
-                            return_value=inspection,
-                        ):
-                            with patch.object(SOURCE, "publish_staged_set"):
-                                SOURCE.generate_source(
-                                    destination,
-                                    archive_path=archive_path,
-                                    refresh_source_archive=refresh,
-                                )
-                    self.assertIs(
-                        build.call_args.kwargs["archive_path"],
-                        archive_path,
-                    )
-                    self.assertEqual(
-                        build.call_args.kwargs["refresh_source_archive"],
-                        refresh,
-                    )
+            self.assertTrue(build.call_args.kwargs["refresh_source_archive"])
+            self.assertNotIn("archive_path", build.call_args.kwargs)
+            self.assertEqual(
+                publish_source.call_args.args[1],
+                out_root / "debian-source",
+            )
+            layout = LAYOUT.OutputLayout(out_root)
+            self.assertTrue(
+                layout.release_archive_path(
+                    inspection.source,
+                    inspection.version,
+                    "source",
+                ).is_file()
+            )
+            self.assertTrue(
+                layout.release_checksum_path(
+                    inspection.source,
+                    inspection.version,
+                    "source",
+                ).is_file()
+            )
 
-    def test_generation_rejects_conflicting_archive_options(self):
-        with self.assertRaisesRegex(
-            COMMON.SourcePackageError,
-            "cannot be combined",
-        ):
-            SOURCE.generate_source(
-                Path("unused"),
-                archive_path=Path("preloaded.tar.gz"),
-                refresh_source_archive=True,
+    def test_no_clobber_checks_release_before_source_publication(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            out_root = root / "package-output"
+            stage = make_stage(root)
+            inspection = MODEL.SourceInspection(
+                source="perfetto",
+                version="57.2-1",
+                build_depends="debhelper-compat (= 13)",
+                canonical_hashes={},
+                debian_inventory={},
+            )
+            layout = LAYOUT.OutputLayout(out_root)
+            layout.release_dir.mkdir(parents=True)
+            archive = layout.release_archive_path(
+                inspection.source,
+                inspection.version,
+                "source",
+            )
+            checksum = layout.release_checksum_path(
+                inspection.source,
+                inspection.version,
+                "source",
+            )
+            archive.write_text("existing archive\n", encoding="utf-8")
+            checksum.write_text("existing checksum\n", encoding="utf-8")
+            with (
+                patch.object(
+                    SOURCE,
+                    "build_source_stage",
+                    return_value=stage,
+                ),
+                patch.object(
+                    SOURCE,
+                    "inspect_source_artifacts",
+                    return_value=inspection,
+                ),
+                patch.object(SOURCE, "publish_staged_set") as publish_source,
+            ):
+                with self.assertRaisesRegex(
+                    COMMON.PackagingError,
+                    "refusing to clobber",
+                ):
+                    SOURCE.generate_source(out_root, no_clobber=True)
+            publish_source.assert_not_called()
+            self.assertFalse(layout.source_dir.exists())
+            self.assertEqual(
+                archive.read_text(encoding="utf-8"),
+                "existing archive\n",
+            )
+            self.assertEqual(
+                checksum.read_text(encoding="utf-8"),
+                "existing checksum\n",
             )
 
 
@@ -582,51 +641,6 @@ class SourceArchiveCacheTest(unittest.TestCase):
                     )
 
             self.assertEqual(list(cache.iterdir()), [])
-
-    def test_explicit_archive_bypasses_cache_and_checks_identity(self):
-        payload = b"pinned upstream archive"
-        pin = make_pin(payload)
-        with tempfile.TemporaryDirectory() as work:
-            root = Path(work)
-            archive = root / "preloaded.tar.gz"
-            archive.write_bytes(payload)
-            cache = root / "cache"
-            cache.mkdir()
-            ignored = SOURCE_INPUT.source_archive_cache_path(pin, cache)
-            ignored.write_bytes(b"invalid")
-            with patch.object(SOURCE_INPUT, "download_archive") as download:
-                acquired = SOURCE_INPUT.acquire_source_archive(
-                    pin,
-                    archive_path=archive,
-                    cache_dir=cache,
-                )
-            self.assertEqual(acquired, archive)
-            self.assertEqual(ignored.read_bytes(), b"invalid")
-            download.assert_not_called()
-
-            archive.write_bytes(b"wrong archive")
-            with self.assertRaisesRegex(
-                COMMON.SourcePackageError,
-                "size mismatch",
-            ):
-                SOURCE_INPUT.acquire_source_archive(
-                    pin,
-                    archive_path=archive,
-                    cache_dir=cache,
-                )
-
-    def test_explicit_archive_and_refresh_are_mutually_exclusive(self):
-        pin = make_pin(b"pinned upstream archive")
-        with self.assertRaisesRegex(
-            COMMON.SourcePackageError,
-            "cannot be combined",
-        ):
-            SOURCE_INPUT.acquire_source_archive(
-                pin,
-                archive_path=Path("preloaded.tar.gz"),
-                refresh_source_archive=True,
-            )
-
 
 class ArchiveSafetyTest(unittest.TestCase):
     def test_parent_traversal_member_is_rejected(self):

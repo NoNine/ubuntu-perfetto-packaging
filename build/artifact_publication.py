@@ -25,6 +25,42 @@ def _validate_order(
         raise PublicationError(f"{label} does not match the owned file set")
 
 
+def validate_publication_destination(
+    out_dir: Path,
+    owned_names: Sequence[str],
+    *,
+    no_clobber: bool = False,
+) -> None:
+    names = list(owned_names)
+    if not names or len(names) != len(set(names)):
+        raise PublicationError("owned file set must contain unique names")
+
+    out_exists = os.path.lexists(out_dir)
+    if out_exists:
+        out_mode = out_dir.lstat().st_mode
+        if not stat.S_ISDIR(out_mode):
+            raise PublicationError(
+                f"output path exists but is not a directory: {out_dir}"
+            )
+
+    existing: list[str] = []
+    for name in names:
+        destination = out_dir / name
+        if not os.path.lexists(destination):
+            continue
+        mode = destination.lstat().st_mode
+        if not stat.S_ISREG(mode):
+            raise PublicationError(
+                f"owned output path is not a regular file: {destination}"
+            )
+        if no_clobber:
+            existing.append(name)
+    if existing:
+        raise PublicationError(
+            f"refusing to clobber existing owned output: {sorted(existing)}"
+        )
+
+
 def publish_file_set(
     stage: Path,
     out_dir: Path,
@@ -42,30 +78,12 @@ def publish_file_set(
     if stage_names != set(owned_names) or len(stage_names) != len(owned_names):
         raise PublicationError("staged file set does not match the owned file set")
 
+    validate_publication_destination(
+        out_dir,
+        owned_names,
+        no_clobber=no_clobber,
+    )
     out_exists = os.path.lexists(out_dir)
-    if out_exists:
-        out_mode = out_dir.lstat().st_mode
-        if not stat.S_ISDIR(out_mode):
-            raise PublicationError(
-                f"output path exists but is not a directory: {out_dir}"
-            )
-
-    existing: list[str] = []
-    for name in owned_names:
-        destination = out_dir / name
-        if not os.path.lexists(destination):
-            continue
-        mode = destination.lstat().st_mode
-        if not stat.S_ISREG(mode):
-            raise PublicationError(
-                f"owned output path is not a regular file: {destination}"
-            )
-        if no_clobber:
-            existing.append(name)
-    if existing:
-        raise PublicationError(
-            f"refusing to clobber existing owned output: {sorted(existing)}"
-        )
 
     created_output = False
     if not out_exists:

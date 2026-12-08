@@ -30,8 +30,9 @@ No Debian source or binary package is accepted in this step.
   constraints, failure modes, and useful implementation questions. Record any
   adopted approach as a new decision under this project's authority.
 - Implement the new source-first repository and output layout:
-  - source artifacts under `out/debian-source/`;
-  - architecture artifacts under `out/<target>/debian/dist/`;
+  - source artifacts under `<out>/debian-source/`;
+  - architecture artifacts under `<out>/<target>/debian/dist/`;
+  - release bundles under `<out>/release/`;
   - bounded checkpoint evidence in the sequence-stamped campaign run roots
     defined by the
     [implementation plan's Evidence Rules](../implementation-plan.md#7-evidence-rules).
@@ -40,9 +41,11 @@ No Debian source or binary package is accepted in this step.
 - Define the package command interface:
 
   ```bash
-  python3 build/package.py source --out-dir <dir>
-  python3 build/package.py build --target <target> --source-dir <dir>
+  python3 build/package.py source [--out <out>]
+  python3 build/package.py build --target <target> [--out <out>]
   ```
+
+  `--out` defaults to `out/` and is the only output-layout selector.
 
 - Record amd64 builder prerequisites without repairing or weakening host
   policy. Record cross-build prerequisites as deferred to Step 03.

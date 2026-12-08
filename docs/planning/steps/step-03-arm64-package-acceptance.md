@@ -29,7 +29,7 @@ on the supported Ubuntu 22.04 arm64 target.
 - Run the explicit cross-build dependency preflight: host-architecture
   `Build-Depends`, required `:arm64` libraries, cross compiler tuple, and the
   documented reason `dpkg-checkbuilddeps -a arm64` cannot be used unchanged.
-- Use the architecture-scoped `out/linux-arm64/debian/build/` workspace with
+- Use the architecture-scoped `<out>/linux-arm64/debian/build/` workspace with
   the same source marker, incremental reuse, and clean-build selection applied
   to amd64.
 - Execute the design-owned `dpkg-buildpackage -a arm64 -d` cross-build.
@@ -102,6 +102,7 @@ Project completion retains:
 
 - the unchanged canonical source set and checksums;
 - amd64 and arm64 package checksum inventories;
+- the source, amd64, and arm64 release bundles and checksum sidecars;
 - both architecture package-static and installed-integration evidence;
 - system/SDK trace artifacts and loss results;
 - target metadata and bounded logs;
