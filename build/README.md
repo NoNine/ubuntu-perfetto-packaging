@@ -8,9 +8,9 @@ Builder prerequisites are owned by the
 
 ## Install Build Prerequisites
 
-Run the following commands on the Ubuntu 22.04 amd64 builder. They install the
-native packages needed for source generation, package builds, and build
-validation:
+Run the following commands in the Ubuntu 22.04 environment that will generate
+or build packages. They install the native packages needed for source
+generation, package builds, and build validation:
 
 ```bash
 sudo apt update
@@ -20,16 +20,10 @@ sudo apt install \
   pkg-config protobuf-compiler python3 systemd unzip xz-utils zlib1g-dev
 ```
 
-For an arm64 cross-build, also install the target architecture and compiler
-toolchain:
-
-```bash
-sudo dpkg --add-architecture arm64
-sudo apt update
-sudo apt install \
-  g++-aarch64-linux-gnu gcc-aarch64-linux-gnu \
-  libprotobuf-dev:arm64 libprotoc-dev:arm64 zlib1g-dev:arm64
-```
+No cross compiler or foreign architecture is required. Build each architecture
+in an Ubuntu 22.04 environment matching its Debian architecture. See
+[Appendix A](#appendix-a-optional-qemu-backed-arm64-container-on-amd64) for
+an optional arm64 container recipe.
 
 Check the local builder after installing these packages:
 
@@ -77,20 +71,22 @@ its size and SHA-256 before use.
 
 ## Binary Packages
 
-Run from the repository root:
+Run from the repository root in an Ubuntu 22.04 environment for the intended
+package architecture:
 
 ```bash
-python3 build/package.py build --target linux-amd64
+python3 build/package.py build
 ```
 
-```bash
-python3 build/package.py build --target linux-arm64
-```
+The command infers `amd64` or `arm64` from `dpkg --print-architecture` and
+writes the matching `linux-amd64` or `linux-arm64` output path. `uname -m` must
+agree with that architecture. `--out` selects the same output root used by the
+source command and defaults to `out/`. The build reads the canonical source
+package from `<out>/debian-source/`; there is no separate source-directory
+option. `--clean` discards the target build workspace before building.
 
-`--target` is required. `--out` selects the same output root used by the source
-command and defaults to `out/`. The build reads the canonical source package
-from `<out>/debian-source/`; there is no separate source-directory option.
-`--clean` discards the target build workspace before building.
+For an optional QEMU-backed arm64 container on amd64, see
+[Appendix A](#appendix-a-optional-qemu-backed-arm64-container-on-amd64).
 
 The expected binary artifacts are:
 
@@ -216,3 +212,42 @@ out/tmp/perfetto-system.pftrace
 
 For UI navigation and trace-loading details, follow the
 [official Perfetto UI guide](https://perfetto.dev/docs/visualization/perfetto-ui).
+
+## Appendix A: Optional QEMU-Backed arm64 Container on amd64
+
+The project does not select, build, or enter a container. An arm64 build must
+still execute in an Ubuntu 22.04 arm64 userspace.
+
+[`container/ubuntu-22.04-arm64.Dockerfile`](container/ubuntu-22.04-arm64.Dockerfile)
+is an optional reference image for operators. Its base image is pinned, and it
+contains the documented build prerequisites.
+
+Build or reuse the canonical local reference image, selecting a trusted Ubuntu
+ports mirror when needed:
+
+```bash
+builder_image=perfetto-arm64-builder:jammy
+
+docker build --platform linux/arm64 \
+  --build-arg APT_MIRROR=<trusted-ubuntu-ports-mirror> \
+  -f build/container/ubuntu-22.04-arm64.Dockerfile \
+  -t "$builder_image" \
+  build/container
+```
+
+Run the same project build command inside the arm64 userspace:
+
+```bash
+docker run --rm --platform linux/arm64 \
+  --user "$(id -u):$(id -g)" \
+  --network none \
+  -e HOME=/tmp \
+  -v "$PWD:/workspace:ro" \
+  -v "$PWD/out:/out" \
+  -w /workspace \
+  "$builder_image" \
+  python3 build/package.py build --out /out
+```
+
+The host's AArch64 binfmt/QEMU handler must already be installed and enabled.
+The reference image does not install or alter host emulation policy.

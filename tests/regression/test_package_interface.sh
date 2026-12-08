@@ -46,6 +46,8 @@ build_help=$(python3 "$package" build --help 2>&1) ||
   check_fail "build help does not document the out/ default"
 [[ "$build_help" == *"--clean"* ]] ||
   check_fail "build help does not document --clean"
+[[ "$build_help" != *"--target"* ]] ||
+  check_fail "build help still documents --target"
 [[ "$build_help" != *"--source-dir"* ]] ||
   check_fail "build help still documents --source-dir"
 
@@ -58,23 +60,22 @@ set -e
   check_fail "removed --archive-path returned $status, expected 2"
 
 set +e
-python3 "$package" build --target linux-amd64 \
-  --source-dir "$work/source" >/dev/null 2>&1
+python3 "$package" build --source-dir "$work/source" >/dev/null 2>&1
 status=$?
 set -e
 [[ "$status" -eq 2 ]] ||
   check_fail "removed --source-dir returned $status, expected 2"
 
 set +e
-python3 "$package" build --target bad --out "$work/custom" \
+python3 "$package" build --target linux-amd64 --out "$work/custom" \
   >/dev/null 2>&1
 status=$?
 set -e
-[[ "$status" -eq 2 ]] || check_fail "invalid target returned $status, expected 2"
+[[ "$status" -eq 2 ]] ||
+  check_fail "removed --target returned $status, expected 2"
 
 set +e
-output=$(python3 "$package" build --target linux-amd64 \
-  --out "$work/custom" --clean 2>&1)
+output=$(python3 "$package" build --out "$work/custom" --clean 2>&1)
 status=$?
 set -e
 [[ "$status" -eq 1 ]] ||
@@ -86,7 +87,7 @@ mkdir "$work/default-cwd"
 set +e
 output=$(
   cd "$work/default-cwd" &&
-    python3 "$package" build --target linux-arm64 --clean 2>&1
+    python3 "$package" build --clean 2>&1
 )
 status=$?
 set -e

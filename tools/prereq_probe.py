@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
-PROBE_VERSION = 5
+PROBE_VERSION = 6
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PERFETTO_TAG = "v57.2"
 PERFETTO_COMMIT = "da1d152cff27890903d158fe96751de3aab883cc"
@@ -76,12 +76,6 @@ BUILD_COMMANDS = (
     "systemd-analyze",
     "unzip",
 )
-CROSS_COMMANDS = (
-    "aarch64-linux-gnu-ar",
-    "aarch64-linux-gnu-g++",
-    "aarch64-linux-gnu-gcc",
-)
-
 PASS = "pass"
 OBSERVATION = "observation"
 DEFERRED = "deferred"
@@ -214,7 +208,7 @@ def check_host():
                 "pretty_name": os_release.get("PRETTY_NAME", "unknown"),
             },
             requirement="Ubuntu 22.04",
-            reference="docs/test-contract.md#41-builder",
+            reference="docs/test-contract.md#41-build-environments",
         )
     )
     findings.append(
@@ -223,7 +217,7 @@ def check_host():
             status=PASS if architecture == "x86_64" else BLOCKER,
             observed=architecture,
             requirement="amd64/x86_64",
-            reference="docs/test-contract.md#41-builder",
+            reference="docs/test-contract.md#41-build-environments",
         )
     )
     findings.append(
@@ -232,7 +226,7 @@ def check_host():
             status=OBSERVATION,
             observed=kernel,
             requirement="Record the builder kernel",
-            reference="docs/test-contract.md#41-builder",
+            reference="docs/test-contract.md#41-build-environments",
         )
     )
     return findings
@@ -250,7 +244,7 @@ def check_build_packages():
                     status=PASS,
                     observed={"installed": installed, "candidate": candidate},
                     requirement=f"Ubuntu 22.04 package {package} installed",
-                    reference="docs/test-contract.md#41-builder",
+                    reference="docs/test-contract.md#41-build-environments",
                 )
             )
         else:
@@ -260,7 +254,7 @@ def check_build_packages():
                     status=BLOCKER,
                     observed={"installed": None, "candidate": candidate},
                     requirement=f"Ubuntu 22.04 package {package} installed",
-                    reference="docs/test-contract.md#41-builder",
+                    reference="docs/test-contract.md#41-build-environments",
                 )
             )
     return findings
@@ -277,7 +271,7 @@ def check_build_commands():
                     status=PASS,
                     observed=path,
                     requirement=f"{command} available on PATH",
-                    reference="docs/test-contract.md#41-builder",
+                    reference="docs/test-contract.md#41-build-environments",
                 )
             )
         else:
@@ -287,7 +281,7 @@ def check_build_commands():
                     status=BLOCKER,
                     observed=None,
                     requirement=f"{command} available on PATH",
-                    reference="docs/test-contract.md#41-builder",
+                    reference="docs/test-contract.md#41-build-environments",
                 )
             )
     return findings
@@ -325,7 +319,7 @@ def check_native_compile():
                     status=BLOCKER,
                     observed=observed,
                     requirement="g++ can compile and run a native C++17 probe",
-                    reference="docs/test-contract.md#41-builder",
+                    reference="docs/test-contract.md#41-build-environments",
                 )
             run_proc = subprocess.run(
                 [str(binary_path)],
@@ -341,7 +335,7 @@ def check_native_compile():
                 status=PASS if passed else BLOCKER,
                 observed=run_proc.stdout.strip(),
                 requirement="g++ can compile and run a native C++17 probe",
-                reference="docs/test-contract.md#41-builder",
+                reference="docs/test-contract.md#41-build-environments",
             )
     except (OSError, subprocess.TimeoutExpired) as error:
         return Finding(
@@ -349,7 +343,7 @@ def check_native_compile():
             status=BLOCKER,
             observed=str(error),
             requirement="g++ can compile and run a native C++17 probe",
-            reference="docs/test-contract.md#41-builder",
+            reference="docs/test-contract.md#41-build-environments",
         )
 
 
@@ -628,46 +622,6 @@ def check_local_runtime():
     return findings
 
 
-def check_cross_build():
-    findings = []
-    try:
-        proc = subprocess.run(
-            ["dpkg", "--print-foreign-architectures"],
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
-        )
-        foreign_architectures = proc.stdout.strip().splitlines()
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        foreign_architectures = []
-    arm64_configured = "arm64" in foreign_architectures
-    findings.append(
-        Finding(
-            check="deferred.cross.arm64_foreign_architecture",
-            status=OBSERVATION if arm64_configured else DEFERRED,
-            observed=foreign_architectures,
-            requirement="arm64 foreign architecture before Step 03 cross-build",
-            reference="docs/test-contract.md#41-builder",
-            required_by="" if arm64_configured else "Step 03",
-        )
-    )
-    for command in CROSS_COMMANDS:
-        path = shutil.which(command)
-        findings.append(
-            Finding(
-                check=f"deferred.cross.command.{command}",
-                status=OBSERVATION if path else DEFERRED,
-                observed=path,
-                requirement="arm64 cross toolchain before Step 03",
-                reference="docs/test-contract.md#41-builder",
-                required_by="" if path else "Step 03",
-            )
-        )
-    return findings
-
-
 def collect_findings(include_network=True):
     findings = []
     findings.extend(check_host())
@@ -678,7 +632,6 @@ def collect_findings(include_network=True):
         findings.extend(check_source_access())
     findings.append(check_analysis_tooling())
     findings.extend(check_local_runtime())
-    findings.extend(check_cross_build())
     return findings
 
 

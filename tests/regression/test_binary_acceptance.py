@@ -91,6 +91,44 @@ class ParsingTest(unittest.TestCase):
             "ARM aarch64",
         )
 
+    def test_build_report_requires_architecture_matched_builder(self):
+        report = {
+            "builder": {
+                "architecture": "aarch64",
+                "ubuntu_architecture": "arm64",
+                "dependency_preflight": {"mode": "native"},
+            }
+        }
+        ACCEPTANCE.validate_build_report_environment(report, "arm64")
+
+    def test_build_report_rejects_cross_builder(self):
+        report = {
+            "builder": {
+                "architecture": "x86_64",
+                "ubuntu_architecture": "amd64",
+                "dependency_preflight": {"mode": "cross"},
+            }
+        }
+        with self.assertRaisesRegex(
+            ACCEPTANCE.BlockedError,
+            "builder architecture",
+        ):
+            ACCEPTANCE.validate_build_report_environment(report, "arm64")
+
+    def test_build_report_requires_native_dependency_preflight(self):
+        report = {
+            "builder": {
+                "architecture": "aarch64",
+                "ubuntu_architecture": "arm64",
+                "dependency_preflight": {"mode": "cross"},
+            }
+        }
+        with self.assertRaisesRegex(
+            ACCEPTANCE.BlockedError,
+            "native dependency",
+        ):
+            ACCEPTANCE.validate_build_report_environment(report, "arm64")
+
     def test_selected_deb_uses_requested_architecture(self):
         runner = ACCEPTANCE.Runner.__new__(ACCEPTANCE.Runner)
         runner.target = "arm64"

@@ -65,15 +65,14 @@ class BuildReportTest(unittest.TestCase):
                     command="build",
                     deb_build_options="noautodbgsym",
                     dependency_preflight={
-                        "mode": "cross",
-                        "foreign_architectures": ["arm64"],
+                        "mode": "native",
                     },
                 )
             self.assertEqual(report["target"], "linux-arm64")
             self.assertEqual(report["build_mode"], "incremental")
             self.assertEqual(
                 report["builder"]["dependency_preflight"]["mode"],
-                "cross",
+                "native",
             )
             self.assertNotIn(
                 "fields",

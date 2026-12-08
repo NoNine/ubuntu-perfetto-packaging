@@ -42,25 +42,26 @@ class ArtifactNameTest(unittest.TestCase):
 
 
 class TargetProfileTest(unittest.TestCase):
-    def test_amd64_is_native_and_implemented(self):
-        target = MODEL.target_for("linux-amd64")
+    def test_amd64_profile_matches_active_architecture(self):
+        target = MODEL.target_for_architecture("amd64")
+        self.assertEqual(target.name, "linux-amd64")
         self.assertEqual(target.debian_architecture, "amd64")
-        self.assertFalse(target.cross_compile)
+        self.assertEqual(target.uname_architectures, ("x86_64", "amd64"))
         self.assertTrue(target.implemented)
 
-    def test_arm64_is_cross_and_implemented(self):
-        target = MODEL.target_for("linux-arm64")
+    def test_arm64_profile_matches_active_architecture(self):
+        target = MODEL.target_for_architecture("arm64")
+        self.assertEqual(target.name, "linux-arm64")
         self.assertEqual(target.debian_architecture, "arm64")
-        self.assertEqual(target.host_debian_architecture, "amd64")
-        self.assertTrue(target.cross_compile)
+        self.assertEqual(target.uname_architectures, ("aarch64", "arm64"))
         self.assertTrue(target.implemented)
 
-    def test_unknown_target_is_rejected(self):
+    def test_unknown_architecture_is_rejected(self):
         with self.assertRaisesRegex(
             MODEL.BinaryPackageError,
-            "unsupported binary target",
+            "unsupported Debian build architecture",
         ):
-            MODEL.target_for("linux-riscv64")
+            MODEL.target_for_architecture("riscv64")
 
 
 if __name__ == "__main__":

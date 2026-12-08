@@ -15,8 +15,8 @@ from binary_build import (
     buildpackage_command,
     check_build_dependencies,
     collect_expected_artifacts,
+    current_build_target,
     prepare_build_environment,
-    preflight_target,
     remove_previous_build_artifacts,
     run_build_command,
 )
@@ -30,8 +30,6 @@ from binary_model import (
     BinaryBuildInspection,
     expected_artifact_names,
     expected_owned_names,
-    target_architecture,
-    target_for,
 )
 from binary_workspace import (
     prepare_build_workspace,
@@ -103,7 +101,6 @@ def publish_staged_set(
 
 
 def build_binary(
-    target_name: str,
     out_root: Path = DEFAULT_OUTPUT_ROOT,
     *,
     pin_path: Path = DEFAULT_PIN_PATH,
@@ -111,22 +108,19 @@ def build_binary(
     command: str | None = None,
     clean: bool = False,
 ) -> BinaryBuildInspection:
-    target = target_for(target_name)
     layout = OutputLayout(out_root)
     source_dir = layout.source_dir
-    output_dir = layout.dist_dir(target.name)
     pin_path = pin_path.resolve()
     packaging_dir = packaging_dir.resolve()
-    preflight_target(target)
     pin = PerfettoPin.load(pin_path)
-    command_text = command or (
-        f"build/package.py build --target {target.name} --out out/"
-    )
+    command_text = command or "build/package.py build --out out/"
     inspection = inspect_source_artifacts(
         source_dir,
         pin,
         packaging_dir,
     )
+    target = current_build_target()
+    output_dir = layout.dist_dir(target.name)
     expected_names = expected_artifact_names(
         inspection,
         target.debian_architecture,
@@ -140,14 +134,11 @@ def build_binary(
         clean=clean,
     )
     remove_previous_build_artifacts(work_root, expected_names)
-    dependency_preflight = check_build_dependencies(
-        workspace.source_tree,
-        target,
-    )
+    dependency_preflight = check_build_dependencies(workspace.source_tree)
 
     build_env = prepare_build_environment()
     run_build_command(
-        buildpackage_command(workspace.build_mode, target),
+        buildpackage_command(workspace.build_mode),
         cwd=workspace.source_tree,
         timeout=14400,
         env=build_env,
@@ -223,7 +214,7 @@ def build_binary(
     )
 
 
-def build_linux_amd64(
+def build_current_platform(
     out_root: Path = DEFAULT_OUTPUT_ROOT,
     *,
     pin_path: Path = DEFAULT_PIN_PATH,
@@ -232,25 +223,6 @@ def build_linux_amd64(
     clean: bool = False,
 ) -> BinaryBuildInspection:
     return build_binary(
-        "linux-amd64",
-        out_root,
-        pin_path=pin_path,
-        packaging_dir=packaging_dir,
-        command=command,
-        clean=clean,
-    )
-
-
-def build_linux_arm64(
-    out_root: Path = DEFAULT_OUTPUT_ROOT,
-    *,
-    pin_path: Path = DEFAULT_PIN_PATH,
-    packaging_dir: Path = DEFAULT_PACKAGING_DIR,
-    command: str | None = None,
-    clean: bool = False,
-) -> BinaryBuildInspection:
-    return build_binary(
-        "linux-arm64",
         out_root,
         pin_path=pin_path,
         packaging_dir=packaging_dir,
@@ -268,12 +240,10 @@ __all__ = [
     "BinaryBuildInspection",
     "BinaryPackageError",
     "build_binary",
-    "build_linux_amd64",
-    "build_linux_arm64",
+    "build_current_platform",
     "expected_artifact_names",
     "expected_owned_names",
     "publish_staged_set",
     "source_marker_matches",
     "source_marker_text",
-    "target_architecture",
 ]

@@ -196,6 +196,33 @@ def parse_key_value_lines(text: str) -> dict[str, str]:
     return values
 
 
+def validate_build_report_environment(
+    report: dict[str, object],
+    target: str,
+) -> None:
+    builder = report.get("builder")
+    if not isinstance(builder, dict):
+        raise BlockedError("build report has no builder identity")
+    architecture = builder.get("architecture")
+    expected_architectures = TARGET_DATA[target]["uname_architectures"]
+    if architecture not in expected_architectures:
+        raise BlockedError(
+            f"build report builder architecture is {architecture}, "
+            f"expected {'/'.join(expected_architectures)}"
+        )
+    if builder.get("ubuntu_architecture") != target:
+        raise BlockedError(
+            "build report Debian architecture does not match "
+            f"{target}: {builder.get('ubuntu_architecture')}"
+        )
+    dependency_preflight = builder.get("dependency_preflight")
+    if (
+        not isinstance(dependency_preflight, dict)
+        or dependency_preflight.get("mode") != "native"
+    ):
+        raise BlockedError("build report did not use native dependency checks")
+
+
 def environment_identity() -> dict[str, object]:
     def command_output(command: list[str]) -> str:
         try:
@@ -344,6 +371,7 @@ class Runner:
                 f"build report target does not match requested target: "
                 f"{report.get('target')} vs {self.target}"
             )
+        validate_build_report_environment(report, self.target)
         artifact_data = report.get("artifacts", {})
         if not isinstance(artifact_data, dict) or len(artifact_data) != 4:
             raise BlockedError("build report does not identify four artifacts")

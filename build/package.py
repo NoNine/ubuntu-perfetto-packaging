@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from binary_package import build_linux_amd64, build_linux_arm64
+from binary_package import build_current_platform
 from output_layout import OutputLayout
 from packaging_common import PackagingError
 from source_package import generate_source
@@ -40,13 +40,7 @@ def build_parser():
 
     build = subparsers.add_parser(
         "build",
-        help="build one target-architecture binary package set",
-    )
-    build.add_argument(
-        "--target",
-        required=True,
-        choices=("linux-amd64", "linux-arm64"),
-        help="target architecture",
+        help="build the binary package set for the active architecture",
     )
     build.add_argument(
         "--out",
@@ -86,14 +80,9 @@ def main():
         )
         print(f"release bundle: {release_archive}")
         return 0
-    if args.target in ("linux-amd64", "linux-arm64"):
+    if args.command == "build":
         try:
-            build = (
-                build_linux_amd64
-                if args.target == "linux-amd64"
-                else build_linux_arm64
-            )
-            inspection = build(
+            inspection = build_current_platform(
                 Path(args.out),
                 command=" ".join([sys.executable, *sys.argv]),
                 clean=args.clean,
@@ -108,11 +97,11 @@ def main():
         release_archive = layout.release_archive_path(
             inspection.source,
             inspection.version,
-            args.target,
+            inspection.target,
         )
         print(f"release bundle: {release_archive}")
         return 0
-    raise AssertionError(f"unhandled target: {args.target}")
+    raise AssertionError(f"unhandled command: {args.command}")
 
 
 if __name__ == "__main__":

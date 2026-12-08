@@ -24,7 +24,7 @@ class ProbeContractTest(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(PROBE.main(["--version"]), 0)
-        self.assertIn("prereq_probe.py 5", output.getvalue())
+        self.assertIn("prereq_probe.py 6", output.getvalue())
 
         parser = PROBE.parse_args
         with redirect_stderr(io.StringIO()):
@@ -76,7 +76,7 @@ class ProbeContractTest(unittest.TestCase):
             PROBE.write_report(report, findings, "deadbeef")
             text = report.read_text(encoding="utf-8")
         self.assertIn('"result": "blocked"', text)
-        self.assertIn('"probe_version": 5', text)
+        self.assertIn('"probe_version": 6', text)
         self.assertNotIn("schema", text.lower())
         self.assertNotIn("remediation", text.lower())
 
@@ -191,6 +191,8 @@ class ProbeContractTest(unittest.TestCase):
         self.assertNotIn("urllib.request.urlopen(request, timeout=15)  # target", source)
         for forbidden in ("--target", "--ssh", "--remote"):
             self.assertNotIn(forbidden, source)
+        for obsolete in ("cross-build", "aarch64-linux-gnu", ":arm64"):
+            self.assertNotIn(obsolete, source)
 
 
 if __name__ == "__main__":

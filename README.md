@@ -27,7 +27,7 @@ The same source package produces both architecture-specific package sets.
 | --- | --- |
 | Operating system | Ubuntu 22.04 LTS |
 | Perfetto and package version | Perfetto `v57.2`, Debian package `57.2-1` |
-| Architectures | `amd64` native build; `arm64` cross-build on `amd64` |
+| Architectures | Architecture-matched `amd64` and `arm64` builds; arm64 may run on native hardware or in a QEMU-backed arm64 container |
 | Services | `traced.service` and `traced-probes.service` |
 | Consumer access | `/run/perfetto/traced-consumer.sock`, group `perfetto`, mode `0660` |
 

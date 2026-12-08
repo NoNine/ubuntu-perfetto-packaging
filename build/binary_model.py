@@ -18,32 +18,26 @@ REPORT_SCHEMA_VERSION = 1
 class BinaryTarget:
     name: str
     debian_architecture: str
-    host_debian_architecture: str
-    host_uname_architectures: tuple[str, ...]
-    cross_compile: bool
+    uname_architectures: tuple[str, ...]
     implemented: bool
 
 
 TARGETS = {
-    "linux-amd64": BinaryTarget(
+    "amd64": BinaryTarget(
         name="linux-amd64",
         debian_architecture="amd64",
-        host_debian_architecture="amd64",
-        host_uname_architectures=("x86_64", "amd64"),
-        cross_compile=False,
+        uname_architectures=("x86_64", "amd64"),
         implemented=True,
     ),
-    "linux-arm64": BinaryTarget(
+    "arm64": BinaryTarget(
         name="linux-arm64",
         debian_architecture="arm64",
-        host_debian_architecture="amd64",
-        host_uname_architectures=("x86_64", "amd64"),
-        cross_compile=True,
+        uname_architectures=("aarch64", "arm64"),
         implemented=True,
     ),
 }
 TARGET_ARCHITECTURES = {
-    name: target.debian_architecture for name, target in TARGETS.items()
+    target.name: target.debian_architecture for target in TARGETS.values()
 }
 @dataclass(frozen=True)
 class BinaryBuildInspection:
@@ -53,15 +47,13 @@ class BinaryBuildInspection:
     artifacts: dict[str, str]
 
 
-def target_for(name: str) -> BinaryTarget:
+def target_for_architecture(architecture: str) -> BinaryTarget:
     try:
-        return TARGETS[name]
+        return TARGETS[architecture]
     except KeyError as error:
-        raise BinaryPackageError(f"unsupported binary target: {name}") from error
-
-
-def target_architecture(target: str) -> str:
-    return target_for(target).debian_architecture
+        raise BinaryPackageError(
+            f"unsupported Debian build architecture: {architecture}"
+        ) from error
 
 
 def expected_artifact_names(

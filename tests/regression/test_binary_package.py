@@ -33,7 +33,6 @@ class SourcePreflightTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             with (
-                mock.patch.object(BINARY, "preflight_target"),
                 mock.patch.object(
                     BINARY.PerfettoPin,
                     "load",
@@ -49,7 +48,7 @@ class SourcePreflightTest(unittest.TestCase):
                     RuntimeError,
                     "stop after source preflight",
                 ):
-                    BINARY.build_binary("linux-amd64", root)
+                    BINARY.build_binary(root)
             inspect.assert_called_once()
             self.assertEqual(inspect.call_args.args[0], root / "debian-source")
 
@@ -76,7 +75,14 @@ class BuildWorkflowTest(unittest.TestCase):
                 return artifacts
 
             with (
-                mock.patch.object(BINARY, "preflight_target"),
+                mock.patch.object(
+                    BINARY,
+                    "current_build_target",
+                    return_value=SimpleNamespace(
+                        name="linux-amd64",
+                        debian_architecture="amd64",
+                    ),
+                ),
                 mock.patch.object(
                     BINARY.PerfettoPin,
                     "load",
@@ -121,7 +127,7 @@ class BuildWorkflowTest(unittest.TestCase):
                     return_value={"target": "linux-amd64"},
                 ),
             ):
-                result = BINARY.build_binary("linux-amd64", root)
+                result = BINARY.build_binary(root)
 
             self.assertEqual(inspect.call_args.args[0], layout.source_dir)
             self.assertEqual(
